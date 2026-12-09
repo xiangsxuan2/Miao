@@ -1,0 +1,77 @@
+{
+    "importBase": "import",
+    "nativeBase": "native",
+    "name": "resources",
+    "deps": [],
+    "uuids": [
+        "02b4927d6",
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620",
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a",
+        "3e7928cd-f387-4278-8dff-139b09179e06",
+        "3e7928cd-f387-4278-8dff-139b09179e06@6c48a",
+        "96a51855-fb51-4034-819b-34bfbb32f49d",
+        "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a",
+        "dde73401-46c5-40ea-8584-9edade5eb7e3",
+        "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a"
+    ],
+    "paths": {
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620": [
+            "art/animals/A01-rabbit",
+            "cc.ImageAsset",
+            1
+        ],
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a": [
+            "art/animals/A01-rabbit/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "3e7928cd-f387-4278-8dff-139b09179e06": [
+            "art/animals/A07-cat",
+            "cc.ImageAsset",
+            1
+        ],
+        "3e7928cd-f387-4278-8dff-139b09179e06@6c48a": [
+            "art/animals/A07-cat/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "dde73401-46c5-40ea-8584-9edade5eb7e3": [
+            "art/animals/A08-corgi",
+            "cc.ImageAsset",
+            1
+        ],
+        "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a": [
+            "art/animals/A08-corgi/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "96a51855-fb51-4034-819b-34bfbb32f49d": [
+            "art/animals/A11-fox",
+            "cc.ImageAsset",
+            1
+        ],
+        "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a": [
+            "art/animals/A11-fox/texture",
+            "cc.Texture2D",
+            1
+        ]
+    },
+    "scenes": {},
+    "packs": {
+        "02b4927d6": [
+            "3e7928cd-f387-4278-8dff-139b09179e06@6c48a",
+            "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a",
+            "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a",
+            "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a"
+        ]
+    },
+    "versions": {
+        "import": [],
+        "native": []
+    },
+    "redirect": [],
+    "debug": true,
+    "extensionMap": {},
+    "hasPreloadScript": true,
+    "dependencyRelationships": {}
+}
