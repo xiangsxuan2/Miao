@@ -6880,7 +6880,7 @@ System.register("chunks:///_virtual/levelEditor.ts", ['./rollupPluginModLoBabelH
 });
 
 System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './levelEditor.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _createClass, cclegacy, tapCell, snapshot, restore, resize, setLevelNo, issuesOf, levelIdOf, toDraft, toSketch, statsOf, availableShapes, createEditorState, setShape, setTool, rotateSelected, rotateBrush, removeSelected, newLayer, addGraphics, LabelPool, makeButton, fillRound, strokeRound, animalColor, mix;
+  var _createForOfIteratorHelperLoose, _createClass, cclegacy, tapCell, snapshot, restore, resize, setLevelNo, issuesOf, levelIdOf, toDraft, toSketch, setTool, rotateSelected, rotateBrush, removeSelected, statsOf, availableShapes, createEditorState, setShape, makeButton, newLayer, addGraphics, LabelPool, fillRound, strokeRound, animalColor, mix;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -6897,19 +6897,19 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
       levelIdOf = module.levelIdOf;
       toDraft = module.toDraft;
       toSketch = module.toSketch;
-      statsOf = module.statsOf;
-      availableShapes = module.availableShapes;
-      createEditorState = module.createEditorState;
-      setShape = module.setShape;
       setTool = module.setTool;
       rotateSelected = module.rotateSelected;
       rotateBrush = module.rotateBrush;
       removeSelected = module.removeSelected;
+      statsOf = module.statsOf;
+      availableShapes = module.availableShapes;
+      createEditorState = module.createEditorState;
+      setShape = module.setShape;
     }, function (module) {
+      makeButton = module.makeButton;
       newLayer = module.newLayer;
       addGraphics = module.addGraphics;
       LabelPool = module.LabelPool;
-      makeButton = module.makeButton;
     }, function (module) {
       fillRound = module.fillRound;
       strokeRound = module.strokeRound;
@@ -6951,6 +6951,7 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
           this.cellSize = 0;
           this.message = '';
           this.press = null;
+          this.holeButton = null;
           this.deps = deps;
           this.visibleWidth = visibleWidth;
           this.visibleHeight = visibleHeight;
@@ -6980,13 +6981,17 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
         }
         var _proto = LevelEditorView.prototype;
         _proto.open = function open(theme) {
+          var _profilerApi;
           this.theme = theme;
           this.message = '';
           this.root.active = true;
+          (_profilerApi = profilerApi()) == null || _profilerApi.hideStats == null || _profilerApi.hideStats();
           this.render();
         };
         _proto.close = function close() {
+          var _profilerApi2;
           this.root.active = false;
+          (_profilerApi2 = profilerApi()) == null || _profilerApi2.showStats == null || _profilerApi2.showStats();
         };
         _proto.touchStart = function touchStart(point) {
           this.press = point;
@@ -7103,7 +7108,7 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
         _proto.buildButtons = function buildButtons() {
           var _this2 = this;
           var add = function add(rect, text, onClick) {
-            makeButton(_this2.root, rect, text, _this2.visibleHeight, onClick, {
+            return makeButton(_this2.root, rect, text, _this2.visibleHeight, onClick, {
               fontSize: 24,
               fill: _this2.theme.secondary,
               lip: _this2.theme.secondaryLip,
@@ -7175,12 +7180,12 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
           }, '+', function () {
             return _this2.stepCols(1);
           });
-          add({
+          this.holeButton = add({
             x: 30,
             y: TOOLBAR_Y,
             width: 160,
             height: 64
-          }, '洞', function () {
+          }, '洞:关', function () {
             _this2.mutate(function () {
               setTool(_this2.state, _this2.state.tool === 'hole' ? 'place' : 'hole');
               return {
@@ -7282,8 +7287,8 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
             align: 'left',
             visibleHeight: this.visibleHeight
           });
-          this.renderGrid(theme);
           this.renderPalette(theme);
+          this.renderGrid(theme);
           var stats = statsOf(this.ctx, this.state);
           this.labels.place(4, {
             x: 30,
@@ -7307,6 +7312,9 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
             align: 'left',
             visibleHeight: this.visibleHeight
           });
+          if (this.holeButton) {
+            this.holeButton.label.string = this.state.tool === 'hole' ? '洞:开' : '洞:关';
+          }
         };
         _proto.renderGrid = function renderGrid(theme) {
           var _this3 = this;
@@ -7379,7 +7387,7 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
             var shape = _this3.ctx.shapes.get(placement.shapeId);
             if (!shape) return;
             var animal = _this3.ctx.animals.get(placement.animalId);
-            _this3.labels.place(20 + index, {
+            _this3.labels.place(100 + index, {
               x: _this3.gridRect.x + placement.anchor[0] * cell,
               y: _this3.gridRect.y + placement.anchor[1] * cell,
               width: cell,
@@ -7390,7 +7398,7 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
               visibleHeight: _this3.visibleHeight
             });
           });
-          this.labels.hideFrom(20 + this.state.placements.length);
+          this.labels.hideFrom(100 + this.state.placements.length);
         };
         _proto.renderPalette = function renderPalette(theme) {
           this.palette = [];
@@ -7476,6 +7484,13 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
         }]);
         return LevelEditorView;
       }());
+
+      /** 调试构建会显示左下角 FPS 面板，打开编辑器时临时收起（退出后恢复）。 */
+      function profilerApi() {
+        var _g$cc$profiler, _g$cc;
+        var g = globalThis;
+        return (_g$cc$profiler = (_g$cc = g.cc) == null ? void 0 : _g$cc.profiler) != null ? _g$cc$profiler : null;
+      }
       cclegacy._RF.pop();
     }
   };
