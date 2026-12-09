@@ -784,10 +784,11 @@ System.register("chunks:///_virtual/boardMath.ts", ['cc', './constants.ts'], fun
   };
 });
 
-System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './layout.ts', './nodes.ts', './animalArt.ts', './artSprites.ts', './theme.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _createClass, cclegacy, layoutFor, cellToPixel, boardRect, colorOf, bottomLeft, newLayer, addGraphics, LabelPool, animalArtFrame, artMetaOf, ArtSpriteLayer, UI_COLORS, animalColor, themeFromPalette;
+System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './layout.ts', './nodes.ts', './style.ts', './animalArt.ts', './artSprites.ts', './theme.ts'], function (exports) {
+  var _extends, _createForOfIteratorHelperLoose, _createClass, cclegacy, layoutFor, cellToPixel, boardRect, newLayer, addGraphics, LabelPool, fillRound, fillGradient, strokeRound, bottomLeft, colorOf, animalArtFrame, artMetaOf, ArtSpriteLayer, withAlpha, mix, UI_COLORS, animalColor;
   return {
     setters: [function (module) {
+      _extends = module.extends;
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
       _createClass = module.createClass;
     }, function (module) {
@@ -798,20 +799,25 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
     }, function (module) {
       boardRect = module.boardRect;
     }, function (module) {
-      colorOf = module.colorOf;
-      bottomLeft = module.bottomLeft;
       newLayer = module.newLayer;
       addGraphics = module.addGraphics;
       LabelPool = module.LabelPool;
+    }, function (module) {
+      fillRound = module.fillRound;
+      fillGradient = module.fillGradient;
+      strokeRound = module.strokeRound;
+      bottomLeft = module.bottomLeft;
+      colorOf = module.colorOf;
     }, function (module) {
       animalArtFrame = module.animalArtFrame;
       artMetaOf = module.artMetaOf;
     }, function (module) {
       ArtSpriteLayer = module.ArtSpriteLayer;
     }, function (module) {
+      withAlpha = module.withAlpha;
+      mix = module.mix;
       UI_COLORS = module.UI_COLORS;
       animalColor = module.animalColor;
-      themeFromPalette = module.themeFromPalette;
     }],
     execute: function () {
       exports({
@@ -856,6 +862,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
             originY: 0,
             cellSize: 64
           };
+          this.signature = '';
           this.visibleHeight = visibleHeight;
           this.root = newLayer('BoardLayer', parent, visibleWidth, visibleHeight);
           this.graphics = addGraphics(this.root);
@@ -867,6 +874,9 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
         var _proto = BoardView.prototype;
         _proto.render = function render(input) {
           var _input$hint, _input$hint2;
+          var signature = this.signatureOf(input);
+          if (signature === this.signature) return;
+          this.signature = signature;
           var g = this.graphics;
           g.clear();
           this.overlay.clear();
@@ -876,17 +886,59 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           var theme = input.palette;
           var layout = this.layout;
           var cellSize = layout.cellSize;
+          var level = input.level;
           var labelIndex = 0;
 
-          // 棋盘底板
-          this.fillRound(area, theme.board, 255, 18);
-          var mask = input.level.mask;
-          for (var y = 0; y < input.level.rows; y++) {
+          // 棋盘底板：投影 + 渐变 + 描边
+          fillRound(g, _extends({}, area, {
+            y: area.y + 14
+          }), this.visibleHeight, withAlpha(theme.shadow, 0.18), 255, 36);
+          fillRound(g, _extends({}, area, {
+            y: area.y + 8
+          }), this.visibleHeight, withAlpha(theme.shadow, 0.14), 255, 36);
+          fillGradient(g, area, this.visibleHeight, 34, theme.panelTop, theme.panelBottom);
+          strokeRound(g, area, this.visibleHeight, theme.border, 255, 34, 1.5, 0.75);
+
+          // 网格凹槽：让棋盘无论 3×3 还是 9×9 都像一块“嵌进去的棋盘”
+          var gridRect = {
+            x: layout.originX - 14,
+            y: layout.originY - 14,
+            width: cellSize * level.cols + 28,
+            height: cellSize * level.rows + 28
+          };
+          fillRound(g, gridRect, this.visibleHeight, mix(theme.board, theme.hole, 0.34), 255, 24);
+          strokeRound(g, gridRect, this.visibleHeight, withAlpha('#000000', 0.22), 255, 24, 2, 1);
+          var mask = level.mask;
+          for (var y = 0; y < level.rows; y++) {
             var _mask$y;
             var row = (_mask$y = mask[y]) != null ? _mask$y : '';
-            for (var x = 0; x < input.level.cols; x++) {
+            for (var x = 0; x < level.cols; x++) {
               var rect = cellRectOf(layout, x, y);
-              if (row[x] === '#') this.fillRound(rect, theme.hole, 255, 6);else this.fillRound(rect, theme.cell, 210, 6);
+              var inset = {
+                x: rect.x + 3,
+                y: rect.y + 3,
+                width: rect.width - 6,
+                height: rect.height - 6
+              };
+              if (row[x] === '#') {
+                // 洞：深色 + 顶部内阴影
+                fillRound(g, inset, this.visibleHeight, theme.hole, 255, 10);
+                fillRound(g, {
+                  x: inset.x + 4,
+                  y: inset.y + 1,
+                  width: inset.width - 8,
+                  height: 5
+                }, this.visibleHeight, withAlpha('#000000', 0.3), 255, 3);
+              } else {
+                // 可放置格：亮色 + 顶部 1px 高光，低对比也能看出网格
+                fillRound(g, inset, this.visibleHeight, theme.cell, 255, 10);
+                var pos = bottomLeft(inset.x, inset.y, inset.height, this.visibleHeight);
+                g.strokeColor = colorOf(withAlpha('#ffffff', 0.16));
+                g.lineWidth = 1.5;
+                g.moveTo(pos.x + 9, pos.y + inset.height - 1.5);
+                g.lineTo(pos.x + inset.width - 9, pos.y + inset.height - 1.5);
+                g.stroke();
+              }
             }
           }
 
@@ -896,7 +948,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
               var _step2$value = _step2.value,
                 cx = _step2$value[0],
                 cy = _step2$value[1];
-              this.fillRound(cellRectOf(layout, input.hint.anchor[0] + cx, input.hint.anchor[1] + cy), UI_COLORS.buttonActive, 110, 8);
+              this.highlightCell(cellRectOf(layout, input.hint.anchor[0] + cx, input.hint.anchor[1] + cy), theme.accent);
             }
           } else if (((_input$hint2 = input.hint) == null ? void 0 : _input$hint2.kind) === 'lift') {
             var placement = input.placements.get(input.hint.uid);
@@ -908,16 +960,29 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
                 var _step3$value = _step3.value,
                   _cx = _step3$value[0],
                   _cy = _step3$value[1];
-                this.fillRound(cellRectOf(layout, placement.anchor[0] + _cx, placement.anchor[1] + _cy), theme.accent, 70, 8);
+                this.highlightCell(cellRectOf(layout, placement.anchor[0] + _cx, placement.anchor[1] + _cy), theme.accent);
               }
             }
           }
 
-          // 已放置动物
+          // 已放置动物（先在地板上落一层投影，再交给贴图层）
           for (var _iterator4 = _createForOfIteratorHelperLoose(input.placements), _step4; !(_step4 = _iterator4()).done;) {
             var _step4$value = _step4.value,
               _uid = _step4$value[0],
               _placement2 = _step4$value[1];
+            var _shape3 = input.shapeOf(_uid);
+            if (_shape3) {
+              var _shape3$rotations$_pl;
+              var _cells2 = (_shape3$rotations$_pl = _shape3.rotations[_placement2.rotation]) != null ? _shape3$rotations$_pl : _shape3.cells;
+              var bbox = bboxOf(_cells2);
+              var anchorPixel = cellToPixel(layout, _placement2.anchor);
+              fillRound(g, {
+                x: anchorPixel.x + 4,
+                y: anchorPixel.y + 8,
+                width: bbox.width * cellSize,
+                height: bbox.height * cellSize
+              }, this.visibleHeight, withAlpha('#000000', 0.2), 255, 16);
+            }
             labelIndex += this.drawAnimal(_uid, _placement2.anchor, _placement2.rotation, input, labelIndex, 255, false);
           }
 
@@ -935,7 +1000,12 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
                     _cx2 = _step5$value[0],
                     _cy2 = _step5$value[1];
                   var _rect = cellRectOf(layout, input.drag.anchor[0] + _cx2, input.drag.anchor[1] + _cy2);
-                  this.fillRound(_rect, tint, 120, 6);
+                  fillRound(g, {
+                    x: _rect.x + 2,
+                    y: _rect.y + 2,
+                    width: _rect.width - 4,
+                    height: _rect.height - 4
+                  }, this.visibleHeight, tint, 150, 10);
                 }
               } else {
                 for (var _iterator6 = _createForOfIteratorHelperLoose(_cells), _step6; !(_step6 = _iterator6()).done;) {
@@ -948,7 +1018,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
                     width: cellSize,
                     height: cellSize
                   };
-                  this.fillRound(_rect2, '#888888', 90, 6);
+                  fillRound(g, _rect2, this.visibleHeight, '#888888', 90, 10);
                 }
               }
               labelIndex += this.drawAnimal("drag:" + input.drag.uid, [0, 0], input.drag.rotation, input, labelIndex, input.drag.anchor ? 255 : 170, true, dragged);
@@ -958,7 +1028,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           // 提示描边（最上层）
           if (input.hint) {
             if (input.hint.kind === 'place') {
-              this.strokeCells(input.hint.cells, input.hint.anchor, UI_COLORS.buttonActive, 4);
+              this.strokeCells(input.hint.cells, input.hint.anchor, theme.accent, 4);
             } else {
               var _placement = input.placements.get(input.hint.uid);
               var _shape2 = input.shapeOf(input.hint.uid);
@@ -970,6 +1040,29 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           }
           this.art.end();
           this.labels.hideFrom(labelIndex);
+        };
+        _proto.signatureOf = function signatureOf(input) {
+          var placements = [];
+          for (var _iterator7 = _createForOfIteratorHelperLoose(input.placements), _step7; !(_step7 = _iterator7()).done;) {
+            var _step7$value = _step7.value,
+              _uid2 = _step7$value[0],
+              placement = _step7$value[1];
+            placements.push(_uid2 + ":" + placement.rotation + ":" + placement.anchor[0] + "," + placement.anchor[1]);
+          }
+          var drag = input.drag ? input.drag.uid + ":" + input.drag.rotation + ":" + Math.round(input.drag.pixel.x) + "," + Math.round(input.drag.pixel.y) + ":" + (input.drag.anchor ? input.drag.anchor.join(',') : '-') + ":" + (input.drag.valid ? 1 : 0) : '-';
+          var hint = input.hint ? input.hint.kind === 'place' ? "place:" + input.hint.uid + ":" + input.hint.anchor.join(',') + ":" + input.hint.cells.length : "lift:" + input.hint.uid : '-';
+          var p = input.palette;
+          return [input.level.id, input.layout.visibleWidth, input.layout.visibleHeight, input.safeTop, placements.join(';'), drag, hint, p.panelTop, p.panelBottom, p.cell, p.hole, p.accent, p.border, p.shadow].join('|');
+        }
+
+        /** 高亮一个格：外扩柔光 + 内层亮底。 */;
+        _proto.highlightCell = function highlightCell(rect, color) {
+          fillRound(this.graphics, {
+            x: rect.x + 1,
+            y: rect.y + 1,
+            width: rect.width - 2,
+            height: rect.height - 2
+          }, this.visibleHeight, color, 70, 12);
         }
 
         /**
@@ -1000,10 +1093,10 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           // 回退：色块 + 每格一个 emoji
           var used = 0;
           var base = animalColor(animalId);
-          for (var _iterator7 = _createForOfIteratorHelperLoose(cells), _step7; !(_step7 = _iterator7()).done;) {
-            var _step7$value = _step7.value,
-              cx = _step7$value[0],
-              cy = _step7$value[1];
+          for (var _iterator8 = _createForOfIteratorHelperLoose(cells), _step8; !(_step8 = _iterator8()).done;) {
+            var _step8$value = _step8.value,
+              cx = _step8$value[0],
+              cy = _step8$value[1];
             var cell = cellRectOf(layout, anchor[0] + cx, anchor[1] + cy);
             if (rectOverride) {
               cell.x = rect.x + cx * layout.cellSize;
@@ -1035,13 +1128,13 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           var g = this.overlay;
           g.strokeColor = colorOf(color);
           g.lineWidth = width;
-          for (var _iterator8 = _createForOfIteratorHelperLoose(cells), _step8; !(_step8 = _iterator8()).done;) {
-            var _step8$value = _step8.value,
-              cx = _step8$value[0],
-              cy = _step8$value[1];
+          for (var _iterator9 = _createForOfIteratorHelperLoose(cells), _step9; !(_step9 = _iterator9()).done;) {
+            var _step9$value = _step9.value,
+              cx = _step9$value[0],
+              cy = _step9$value[1];
             var rect = cellRectOf(this.layout, anchor[0] + cx, anchor[1] + cy);
             var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
-            g.roundRect(pos.x + 2, pos.y + 2, rect.width - 4, rect.height - 4, 8);
+            g.roundRect(pos.x + 3, pos.y + 3, rect.width - 6, rect.height - 6, 10);
           }
           g.stroke();
         };
@@ -1051,12 +1144,8 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
             visibleHeight: this.visibleHeight
           });
         };
-        _proto.fillRound = function fillRound(rect, hex, alpha, radius) {
-          var g = this.graphics;
-          var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
-          g.fillColor = colorOf(hex, alpha);
-          g.roundRect(pos.x + 1, pos.y + 1, rect.width - 2, rect.height - 2, radius);
-          g.fill();
+        _proto.fillRound = function fillRound$1(rect, hex, alpha, radius) {
+          fillRound(this.graphics, rect, this.visibleHeight, hex, alpha, radius);
         };
         _createClass(BoardView, [{
           key: "boardLayout",
@@ -1078,14 +1167,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
         return emojiResolver(animalId);
       }
       function boardThemeOf(palette) {
-        return themeFromPalette({
-          bg: palette.bg,
-          board: palette.board,
-          cell: palette.cell,
-          hole: palette.hole,
-          text: palette.text,
-          accent: palette.accent
-        });
+        return palette;
       }
       cclegacy._RF.pop();
     }
@@ -1106,7 +1188,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
       // TODO(doc-gap): 文档把 cfg/levels 放在 assets/resources 并由运行时读取；
       // MVP 改为构建期打包成 TS 模块，换取 Node 可测与同步加载。
       var GENERATOR_VERSION = exports('GENERATOR_VERSION', "gen-1.0.0");
-      var DATA_VERSION = exports('DATA_VERSION', "1796813691844");
+      var DATA_VERSION = exports('DATA_VERSION', "1796822323868");
       var SHAPES = exports('SHAPES', [{
         "id": "S1",
         "cellCount": 1,
@@ -1372,6 +1454,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "gallery.empty": "还没收录动物，去玩一关吧",
         "gallery.progress": "已收录 {done} / {total}",
         "skin.title": "主题皮肤",
+        "settings.title": "设置",
+        "settings.music": "音乐",
+        "settings.sfx": "音效",
+        "settings.haptics": "震动",
         "skin.owned": "已拥有",
         "skin.equipped": "使用中",
         "skin.locked": "未解锁",
@@ -3800,8 +3886,8 @@ System.register("chunks:///_virtual/economy.ts", ['cc', './stars.ts'], function 
   };
 });
 
-System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './config.ts', './bundled.generated.ts', './gameState.ts', './index.ts', './layout.ts', './BoardView.ts', './animalArt.ts', './TrayView.ts', './HudView.ts', './ScreenView.ts', './inputController.ts', './nodes.ts', './theme.ts'], function (exports) {
-  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, view, Node, UITransform, Component, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SKINS, ADS, ECONOMY, GameState, createPlatform, DEV_ENV, layoutFor, boardRect, trayRect, BoardView, setEmojiResolver, loadAnimalArt, TrayView, HudView, ScreenView, InputController, newLayer, addGraphics, colorOf, themeFromPalette;
+System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './config.ts', './bundled.generated.ts', './gameState.ts', './index.ts', './layout.ts', './BoardView.ts', './animalArt.ts', './TrayView.ts', './HudView.ts', './ScreenView.ts', './inputController.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
+  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, view, Node, UITransform, Component, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SKINS, ADS, ECONOMY, GameState, createPlatform, DEV_ENV, layoutFor, boardRect, trayRect, BoardView, setEmojiResolver, loadAnimalArt, TrayView, HudView, ScreenView, InputController, newLayer, addGraphics, fillGradient, colorOf, themeFromPalette, darken, lighten, withAlpha;
   return {
     setters: [function (module) {
       _inheritsLoose = module.inheritsLoose;
@@ -3852,17 +3938,35 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
     }, function (module) {
       newLayer = module.newLayer;
       addGraphics = module.addGraphics;
+    }, function (module) {
+      fillGradient = module.fillGradient;
       colorOf = module.colorOf;
     }, function (module) {
       themeFromPalette = module.themeFromPalette;
+      darken = module.darken;
+      lighten = module.lighten;
+      withAlpha = module.withAlpha;
     }],
     execute: function () {
       var _dec, _class;
       cclegacy._RF.push({}, "ec35cH/JP9JmrwD8uNOal/s", "GameEntry", undefined);
       var ccclass = _decorator.ccclass;
 
-      /** TODO(doc-gap): 编译期选择平台（§11.4）；微信构建时改成 'wechat'。 */
-      var PLATFORM_NAME = 'mock';
+      /**
+       * 平台选择（§11.4）：微信小游戏运行时自动切到 'wechat'，其余环境（编辑器预览 / 浏览器）走 mock。
+       * 这样同一份代码既能本地预览，也能直接构建微信包，不需要构建前手改常量；
+       * 否则微信包里会误用 mock 存储（内存态，存档不落盘）。
+       */
+      function detectPlatformName() {
+        try {
+          var _g$wx;
+          var g = globalThis;
+          return typeof ((_g$wx = g.wx) == null ? void 0 : _g$wx.getSystemInfoSync) === 'function' ? 'wechat' : 'mock';
+        } catch (_unused) {
+          return 'mock';
+        }
+      }
+      var PLATFORM_NAME = detectPlatformName();
       var GameEntry = exports('GameEntry', (_dec = ccclass('GameEntry'), _dec(_class = /*#__PURE__*/function (_Component) {
         _inheritsLoose(GameEntry, _Component);
         function GameEntry() {
@@ -3898,6 +4002,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           _this.seenResult = false;
           _this.trayPage = 0;
           _this.booted = false;
+          _this.bgSignature = '';
           return _this;
         }
         var _proto = GameEntry.prototype;
@@ -4099,6 +4204,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             }
             this.draggingLifted = true;
           }
+          this.screens.tick(dt);
           this.renderFrame();
         }
 
@@ -4130,12 +4236,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           var screen = this.displayScreen();
           var palette = this.palette();
           var session = this.gs.session;
-          var visibleHeight = this.layout.visibleHeight;
-          var visibleWidth = this.layout.visibleWidth;
-          this.bg.clear();
-          this.bg.fillColor = colorOf(palette.bg);
-          this.bg.rect(0, 0, visibleWidth, visibleHeight);
-          this.bg.fill();
+          this.renderBackground(palette);
           if (session && screen !== 'Home' && screen !== 'LevelSelect') {
             var snapshot = this.input.snapshot;
             var drag = snapshot.phase === 'dragging' && snapshot.uid ? {
@@ -4189,6 +4290,40 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             });
           }
           this.screens.render(this.buildScreenData(screen, palette));
+        }
+
+        /**
+         * 背景只画一次（配色/尺寸不变就跳过）：
+         * 竖向渐变 + 两团柔光 + 星点，成本几乎为零，但整屏不再是“一块纯色”。
+         */;
+        _proto.renderBackground = function renderBackground(palette) {
+          var width = this.layout.visibleWidth;
+          var height = this.layout.visibleHeight;
+          var signature = [palette.bg, palette.accent, palette.panelTop, width, height].join('|');
+          if (signature === this.bgSignature) return;
+          this.bgSignature = signature;
+          var g = this.bg;
+          g.clear();
+          fillGradient(g, {
+            x: 0,
+            y: 0,
+            width: width,
+            height: height
+          }, height, 0, lighten(palette.bg, 0.08), darken(palette.bg, 0.26));
+          // 固定种子的星点，换肤不闪烁
+          var seed = 20261209;
+          var rand = function rand() {
+            seed = seed * 1664525 + 1013904223 >>> 0;
+            return seed / 4294967296;
+          };
+          g.fillColor = colorOf(withAlpha('#ffffff', 0.05), 255);
+          for (var i = 0; i < 28; i++) {
+            var x = rand() * width;
+            var y = rand() * height;
+            var r = 1.5 + rand() * 4;
+            g.circle(x, y, r);
+          }
+          g.fill();
         };
         _proto.buildScreenData = function buildScreenData(screen, palette) {
           var _gs$result;
@@ -4212,7 +4347,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             result: gs.result,
             canShowAd01: gs.canShowAd('AD01').ok,
             canDoubleAd: ((_gs$result = gs.result) == null ? void 0 : _gs$result.canDoubleAd) === true && gs.canShowAd('AD02').ok,
-            animals: [].concat(ANIMAL_BY_ID.values()),
+            animals: Array.from(ANIMAL_BY_ID.values()),
             collected: gs.save.unlocked.gallery,
             skins: SKINS,
             equippedSkinId: gs.save.equipped.skinId,
@@ -5454,7 +5589,7 @@ System.register("chunks:///_virtual/hint.ts", ['./rollupPluginModLoBabelHelpers.
           }
         }
         if (best && best.conflicts.length > 0) {
-          var order = [].concat(placements.keys());
+          var order = Array.from(placements.keys());
           var conflictSet = new Set(best.conflicts);
           for (var i = order.length - 1; i >= 0; i--) {
             var uid = order[i];
@@ -5473,21 +5608,28 @@ System.register("chunks:///_virtual/hint.ts", ['./rollupPluginModLoBabelHelpers.
   };
 });
 
-System.register("chunks:///_virtual/HudView.ts", ['cc', './layout.ts', './nodes.ts', './theme.ts'], function (exports) {
-  var cclegacy, hudRect, bottomLeft, colorOf, newLayer, addGraphics, LabelPool, UI_COLORS;
+System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
+  var _extends, cclegacy, hudRect, newLayer, addGraphics, LabelPool, fillRound, fillGradient, strokeRound, bottomLeft, colorOf, withAlpha, mix;
   return {
     setters: [function (module) {
+      _extends = module.extends;
+    }, function (module) {
       cclegacy = module.cclegacy;
     }, function (module) {
       hudRect = module.hudRect;
     }, function (module) {
-      bottomLeft = module.bottomLeft;
-      colorOf = module.colorOf;
       newLayer = module.newLayer;
       addGraphics = module.addGraphics;
       LabelPool = module.LabelPool;
     }, function (module) {
-      UI_COLORS = module.UI_COLORS;
+      fillRound = module.fillRound;
+      fillGradient = module.fillGradient;
+      strokeRound = module.strokeRound;
+      bottomLeft = module.bottomLeft;
+      colorOf = module.colorOf;
+    }, function (module) {
+      withAlpha = module.withAlpha;
+      mix = module.mix;
     }],
     execute: function () {
       cclegacy._RF.push({}, "ae328dd1utMeJir04DWiSLp", "HudView", undefined);
@@ -5498,6 +5640,7 @@ System.register("chunks:///_virtual/HudView.ts", ['cc', './layout.ts', './nodes.
           this.labels = void 0;
           this.visibleHeight = void 0;
           this.buttons = null;
+          this.signature = '';
           this.visibleHeight = visibleHeight;
           this.root = newLayer('HudLayer', parent, visibleWidth, visibleHeight);
           this.graphics = addGraphics(this.root);
@@ -5516,16 +5659,29 @@ System.register("chunks:///_virtual/HudView.ts", ['cc', './layout.ts', './nodes.
           return null;
         };
         _proto.render = function render(input) {
+          var signature = [input.levelId, input.stamina, input.leaves, input.undoLeft, input.hintsLeft, input.palette.panelTop, input.palette.panelBottom, input.palette.primary, input.palette.secondary, input.palette.text, input.layout.visibleWidth, input.layout.visibleHeight, input.safeTop].join('|');
+          if (signature === this.signature) return;
+          this.signature = signature;
+          var p = input.palette;
           var g = this.graphics;
           g.clear();
           var area = hudRect(input.layout, input.safeTop);
-          this.fillRound(area, input.palette.board, 190, 16);
-          var buttonWidth = 120;
-          var buttonHeight = 88;
-          var gap = 16;
+
+          // 悬浮卡片：投影 + 渐变 + 描边
+          fillRound(g, _extends({}, area, {
+            y: area.y + 6
+          }), this.visibleHeight, withAlpha(p.shadow, 0.18), 255, 24);
+          fillRound(g, _extends({}, area, {
+            y: area.y + 3
+          }), this.visibleHeight, withAlpha(p.shadow, 0.14), 255, 24);
+          fillGradient(g, area, this.visibleHeight, 24, p.panelTop, p.panelBottom);
+          strokeRound(g, area, this.visibleHeight, p.border, 255, 24, 1.5, 0.75);
+          var buttonWidth = 108;
+          var buttonHeight = 84;
+          var gap = 12;
           var y = area.y + (area.height - buttonHeight) / 2;
           var pause = {
-            x: area.x + area.width - buttonWidth - 12,
+            x: area.x + area.width - buttonWidth - 14,
             y: y,
             width: buttonWidth,
             height: buttonHeight
@@ -5547,90 +5703,107 @@ System.register("chunks:///_virtual/HudView.ts", ['cc', './layout.ts', './nodes.
             hint: hint,
             pause: pause
           };
-          this.drawButton(undo, UI_COLORS.button, false);
-          this.drawButton(hint, UI_COLORS.button, input.hintsLeft <= 0);
-          this.drawButton(pause, UI_COLORS.button, false);
-          var infoWidth = undo.x - area.x - 24;
-          var index = 0;
-          this.labels.place(index++, {
-            x: area.x + 20,
-            y: y - 22,
-            width: infoWidth,
-            height: 40
+          this.drawButton(undo, p, false);
+          this.drawButton(hint, p, input.hintsLeft <= 0);
+          this.drawButton(pause, p, false);
+
+          // 关卡标题
+          this.labels.place(0, {
+            x: area.x + 24,
+            y: area.y + 14,
+            width: undo.x - area.x - 40,
+            height: 48
           }, input.textOf('hud.level', {
             level: input.levelId.replace('L', '')
           }), {
-            fontSize: 30,
-            color: input.palette.text,
+            fontSize: 33,
+            color: p.text,
             align: 'left',
             visibleHeight: this.visibleHeight
           });
-          this.labels.place(index++, {
-            x: area.x + 20,
-            y: y + 60,
-            width: infoWidth / 2,
-            height: 40
-          }, input.textOf('hud.stamina') + " " + input.stamina, {
-            fontSize: 28,
-            color: input.palette.text,
-            align: 'left',
+          // 体力 / 叶片 胶囊
+          var pillW = 146;
+          var pillH = 42;
+          var pillY = area.y + area.height - pillH - 16;
+          var pill1 = {
+            x: area.x + 22,
+            y: pillY,
+            width: pillW,
+            height: pillH
+          };
+          var pill2 = {
+            x: pill1.x + pillW + 8,
+            y: pillY,
+            width: pillW,
+            height: pillH
+          };
+          fillRound(g, pill1, this.visibleHeight, mix(p.panelBottom, p.text, 0.1), 255, 21);
+          fillRound(g, pill2, this.visibleHeight, mix(p.panelBottom, p.text, 0.1), 255, 21);
+          this.labels.place(1, pill1, input.textOf('hud.stamina') + " " + input.stamina, {
+            fontSize: 23,
+            color: p.text,
             visibleHeight: this.visibleHeight
           });
-          this.labels.place(index++, {
-            x: area.x + 20 + infoWidth / 2,
-            y: y + 60,
-            width: infoWidth / 2,
-            height: 40
-          }, input.textOf('hud.leaves') + " " + input.leaves, {
-            fontSize: 28,
-            color: input.palette.text,
-            align: 'left',
+          this.labels.place(2, pill2, input.textOf('hud.leaves') + " " + input.leaves, {
+            fontSize: 23,
+            color: p.text,
             visibleHeight: this.visibleHeight
           });
-          this.labels.place(index++, {
-            x: undo.x + 6,
-            y: y + 6,
-            width: buttonWidth - 12,
-            height: buttonHeight - 12
+          this.labels.place(3, {
+            x: undo.x,
+            y: undo.y + 8,
+            width: undo.width,
+            height: undo.height - 16
           }, input.textOf('hud.undo') + " " + input.undoLeft, {
-            fontSize: 24,
+            fontSize: 23,
             align: 'center',
+            color: p.secondaryText,
             visibleHeight: this.visibleHeight
           });
-          this.labels.place(index++, {
-            x: hint.x + 6,
-            y: y + 6,
-            width: buttonWidth - 12,
-            height: buttonHeight - 12
+          this.labels.place(4, {
+            x: hint.x,
+            y: hint.y + 8,
+            width: hint.width,
+            height: hint.height - 16
           }, input.textOf('hud.hint') + " " + input.hintsLeft, {
-            fontSize: 24,
+            fontSize: 23,
             align: 'center',
+            color: p.secondaryText,
             visibleHeight: this.visibleHeight
           });
-          this.labels.place(index++, {
-            x: pause.x + 6,
-            y: y + 6,
-            width: buttonWidth - 12,
-            height: buttonHeight - 12
+          this.labels.place(5, {
+            x: pause.x,
+            y: pause.y + 8,
+            width: pause.width,
+            height: pause.height - 16
           }, input.textOf('hud.pause'), {
-            fontSize: 24,
+            fontSize: 23,
             align: 'center',
+            color: p.secondaryText,
             visibleHeight: this.visibleHeight
           });
-          this.labels.hideFrom(index);
-        };
-        _proto.drawButton = function drawButton(rect, fill, dimmed) {
+          this.labels.hideFrom(6);
+        }
+
+        /** 厚边按钮：底边深色 + 面渐变 + 顶部高光；禁用态整体降透明。 */;
+        _proto.drawButton = function drawButton(rect, p, dimmed) {
           var g = this.graphics;
+          var alpha = dimmed ? 120 : 255;
+          var lip = 6;
+          var radius = 18;
+          fillRound(g, rect, this.visibleHeight, p.secondaryLip, alpha, radius);
+          fillGradient(g, {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height - lip
+          }, this.visibleHeight, radius, mix(p.secondary, '#ffffff', 0.12), p.secondary);
           var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
-          g.fillColor = colorOf(fill, dimmed ? 110 : 255);
-          g.roundRect(pos.x, pos.y, rect.width, rect.height, 14);
-          g.fill();
-        };
-        _proto.fillRound = function fillRound(rect, hex, alpha, radius) {
-          var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
-          this.graphics.fillColor = colorOf(hex, alpha);
-          this.graphics.roundRect(pos.x, pos.y, rect.width, rect.height, radius);
-          this.graphics.fill();
+          g.strokeColor = colorOf(withAlpha('#ffffff', dimmed ? 0.12 : 0.28));
+          g.lineWidth = 1.5;
+          g.moveTo(pos.x + radius * 0.9, pos.y + rect.height - lip - 1.5);
+          g.lineTo(pos.x + rect.width - radius * 0.9, pos.y + rect.height - lip - 1.5);
+          g.stroke();
         };
         return HudView;
       }());
@@ -6021,9 +6194,9 @@ System.register("chunks:///_virtual/layout.ts", ['cc', './constants.ts'], functi
   };
 });
 
-System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './GameEntry.ts', './HudView.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './inputController.ts', './layout.ts', './nodes.ts', './rotateQueue.ts', './theme.ts'], function () {
+System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './GameEntry.ts', './HudView.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './inputController.ts', './layout.ts', './nodes.ts', './rotateQueue.ts', './style.ts', './theme.ts'], function () {
   return {
-    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
     execute: function () {}
   };
 });
@@ -6361,48 +6534,41 @@ System.register("chunks:///_virtual/mock.ts", ['./rollupPluginModLoBabelHelpers.
   };
 });
 
-System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './theme.ts'], function (exports) {
-  var _createClass, cclegacy, Color, Node, UITransform, Graphics, Label, DESIGN_HEIGHT, hexToRgba, UI_COLORS;
+System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './theme.ts', './style.ts'], function (exports) {
+  var _createClass, cclegacy, Node, UITransform, Graphics, Label, Vec2, DESIGN_HEIGHT, UI_COLORS, darken, bottomLeft, colorOf, drawButtonFace;
   return {
     setters: [function (module) {
       _createClass = module.createClass;
     }, function (module) {
       cclegacy = module.cclegacy;
-      Color = module.Color;
       Node = module.Node;
       UITransform = module.UITransform;
       Graphics = module.Graphics;
       Label = module.Label;
+      Vec2 = module.Vec2;
     }, function (module) {
       DESIGN_HEIGHT = module.DESIGN_HEIGHT;
     }, function (module) {
-      hexToRgba = module.hexToRgba;
       UI_COLORS = module.UI_COLORS;
+      darken = module.darken;
+    }, function (module) {
+      bottomLeft = module.bottomLeft;
+      colorOf = module.colorOf;
+      drawButtonFace = module.drawButtonFace;
+      var _setter = {};
+      _setter.bottomLeft = module.bottomLeft;
+      _setter.colorOf = module.colorOf;
+      exports(_setter);
     }],
     execute: function () {
       exports({
         addGraphics: addGraphics,
-        bottomLeft: bottomLeft,
-        colorOf: colorOf,
-        drawLocalRect: drawLocalRect,
-        drawRect: drawRect,
         makeButton: makeButton,
         makeLabelNode: makeLabelNode,
         newLayer: newLayer,
         setLabel: setLabel
       });
       cclegacy._RF.push({}, "78dafNIsKdLmK9yx935LWB5", "nodes", undefined);
-      function colorOf(hex, alpha) {
-        if (alpha === void 0) {
-          alpha = 255;
-        }
-        var _hexToRgba = hexToRgba(hex, alpha),
-          r = _hexToRgba.r,
-          g = _hexToRgba.g,
-          b = _hexToRgba.b,
-          a = _hexToRgba.a;
-        return new Color(r, g, b, a);
-      }
 
       /** 全屏层节点：anchor (0,0)，local (0,0) 为屏幕左下角。 */
       function newLayer(name, parent, width, height) {
@@ -6417,48 +6583,17 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
       function addGraphics(node) {
         return node.addComponent(Graphics);
       }
-
-      /** 设计坐标（左上角原点）→ 节点坐标（左下角原点）。 */
-      function bottomLeft(x, y, height, visibleHeight) {
-        if (visibleHeight === void 0) {
-          visibleHeight = DESIGN_HEIGHT;
+      function applyLabelOptions(label, options) {
+        if (options.shadow) {
+          label.enableShadow = true;
+          label.shadowColor = colorOf(UI_COLORS.overlay, 90);
+          label.shadowOffset = new Vec2(0, -3);
+          label.shadowBlur = 3;
         }
-        return {
-          x: x,
-          y: visibleHeight - y - height
-        };
-      }
-      function drawRect(graphics, rect, fill, visibleHeight, radius, stroke) {
-        if (radius === void 0) {
-          radius = 0;
-        }
-        var pos = bottomLeft(rect.x, rect.y, rect.height, visibleHeight);
-        if (fill) {
-          graphics.fillColor = colorOf(fill);
-          if (radius > 0) graphics.roundRect(pos.x, pos.y, rect.width, rect.height, radius);else graphics.rect(pos.x, pos.y, rect.width, rect.height);
-          graphics.fill();
-        }
-        if (stroke) {
-          graphics.strokeColor = colorOf(stroke);
-          graphics.lineWidth = 2;
-          if (radius > 0) graphics.roundRect(pos.x, pos.y, rect.width, rect.height, radius);else graphics.rect(pos.x, pos.y, rect.width, rect.height);
-          graphics.stroke();
-        }
-      }
-
-      /** 在节点本地坐标（0,0 起）画一个圆角矩形，用于按钮自身背景。 */
-      function drawLocalRect(graphics, width, height, fill, radius, stroke) {
-        if (radius === void 0) {
-          radius = 14;
-        }
-        graphics.fillColor = colorOf(fill);
-        graphics.roundRect(0, 0, width, height, radius);
-        graphics.fill();
-        if (stroke) {
-          graphics.strokeColor = colorOf(stroke);
-          graphics.lineWidth = 2;
-          graphics.roundRect(0, 0, width, height, radius);
-          graphics.stroke();
+        if (options.outline) {
+          label.enableOutline = true;
+          label.outlineColor = colorOf(options.outline.color);
+          label.outlineWidth = options.outline.width;
         }
       }
       function makeLabelNode(parent, rect, text, options) {
@@ -6478,10 +6613,11 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
         label.string = text;
         label.fontSize = (_options$fontSize = options.fontSize) != null ? _options$fontSize : 28;
         label.lineHeight = ((_options$fontSize2 = options.fontSize) != null ? _options$fontSize2 : 28) + 6;
-        label.color = colorOf((_options$color = options.color) != null ? _options$color : UI_COLORS.textOnDark);
+        label.color = colorOf((_options$color = options.color) != null ? _options$color : UI_COLORS.white);
         label.overflow = Label.Overflow.CLAMP;
         label.horizontalAlign = options.align === 'left' ? Label.HorizontalAlign.LEFT : options.align === 'right' ? Label.HorizontalAlign.RIGHT : Label.HorizontalAlign.CENTER;
         label.verticalAlign = Label.VerticalAlign.CENTER;
+        applyLabelOptions(label, options);
         return label;
       }
       function setLabel(label, rect, text, visibleHeight) {
@@ -6533,6 +6669,21 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
           if (options.align) {
             label.horizontalAlign = options.align === 'left' ? Label.HorizontalAlign.LEFT : options.align === 'right' ? Label.HorizontalAlign.RIGHT : Label.HorizontalAlign.CENTER;
           }
+          // 阴影/描边是构造期属性，这里按需开关，避免残留上一个标题的样式
+          var hasShadow = options.shadow === true;
+          if (label.enableShadow !== hasShadow) label.enableShadow = hasShadow;
+          if (hasShadow) {
+            label.shadowColor = colorOf(UI_COLORS.overlay, 90);
+            label.shadowOffset = new Vec2(0, -3);
+            label.shadowBlur = 3;
+          }
+          if (options.outline) {
+            label.enableOutline = true;
+            label.outlineColor = colorOf(options.outline.color);
+            label.outlineWidth = options.outline.width;
+          } else if (label.enableOutline) {
+            label.enableOutline = false;
+          }
         };
         _proto.hideFrom = function hideFrom(index) {
           for (var i = index; i < this.labels.length; i++) this.labels[i].node.active = false;
@@ -6546,7 +6697,7 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
         return LabelPool;
       }());
       function makeButton(parent, rect, text, visibleHeight, onClick, options) {
-        var _options$fill, _options$fontSize4, _options$textColor;
+        var _options$fill, _options$lip, _options$radius, _options$pressOffset, _options$fontSize4, _options$textColor;
         if (options === void 0) {
           options = {};
         }
@@ -6558,14 +6709,36 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
         node.setPosition(pos.x, pos.y);
         parent.addChild(node);
         var graphics = node.addComponent(Graphics);
-        drawLocalRect(graphics, rect.width, rect.height, (_options$fill = options.fill) != null ? _options$fill : UI_COLORS.button);
+        var fill = (_options$fill = options.fill) != null ? _options$fill : '#3d5a6c';
+        var lip = (_options$lip = options.lip) != null ? _options$lip : darken(fill, 0.22);
+        var radius = (_options$radius = options.radius) != null ? _options$radius : 20;
+        var pressOffset = (_options$pressOffset = options.pressOffset) != null ? _options$pressOffset : 2;
         var label = makeLabelNode(parent, rect, text, {
           fontSize: (_options$fontSize4 = options.fontSize) != null ? _options$fontSize4 : 30,
           visibleHeight: visibleHeight,
-          color: (_options$textColor = options.textColor) != null ? _options$textColor : UI_COLORS.textOnDark
+          color: (_options$textColor = options.textColor) != null ? _options$textColor : UI_COLORS.white
         });
+        var labelPos = bottomLeft(rect.x, rect.y, rect.height, visibleHeight);
+        var redraw = function redraw(pressed) {
+          drawButtonFace(graphics, rect.width, rect.height, {
+            fill: fill,
+            lip: lip,
+            radius: radius,
+            pressed: pressed,
+            outline: options.outline
+          });
+          label.node.setPosition(labelPos.x, labelPos.y - (pressed ? pressOffset : 0));
+        };
+        redraw(false);
+        node.on(Node.EventType.TOUCH_START, function () {
+          return redraw(true);
+        }, node);
+        node.on(Node.EventType.TOUCH_CANCEL, function () {
+          return redraw(false);
+        }, node);
         node.on(Node.EventType.TOUCH_END, function () {
-          return onClick();
+          redraw(false);
+          onClick();
         }, node);
         return {
           node: node,
@@ -6945,8 +7118,8 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
   };
 });
 
-System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './animalArt.ts', './theme.ts', './BoardView.ts'], function (exports) {
-  var _extends, _createForOfIteratorHelperLoose, cclegacy, Node, UITransform, Sprite, fullRect, resultRect, centerButton, makeButton, bottomLeft, colorOf, newLayer, addGraphics, LabelPool, animalArtFrame, artMetaOf, UI_COLORS, animalColor, emojiOf;
+System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './style.ts', './animalArt.ts', './theme.ts', './BoardView.ts'], function (exports) {
+  var _extends, _createForOfIteratorHelperLoose, cclegacy, Node, UITransform, Sprite, UIOpacity, fullRect, resultRect, centerButton, newLayer, addGraphics, makeButton, LabelPool, fillRound, drawPanel, fillGradient, strokeRound, bottomLeft, colorOf, drawStar, drawShadow, animalArtFrame, artMetaOf, withAlpha, mix, emojiOf;
   return {
     setters: [function (module) {
       _extends = module.extends;
@@ -6956,40 +7129,57 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
       Node = module.Node;
       UITransform = module.UITransform;
       Sprite = module.Sprite;
+      UIOpacity = module.UIOpacity;
     }, function (module) {
       fullRect = module.fullRect;
       resultRect = module.resultRect;
       centerButton = module.centerButton;
     }, function (module) {
-      makeButton = module.makeButton;
-      bottomLeft = module.bottomLeft;
-      colorOf = module.colorOf;
       newLayer = module.newLayer;
       addGraphics = module.addGraphics;
+      makeButton = module.makeButton;
       LabelPool = module.LabelPool;
+    }, function (module) {
+      fillRound = module.fillRound;
+      drawPanel = module.drawPanel;
+      fillGradient = module.fillGradient;
+      strokeRound = module.strokeRound;
+      bottomLeft = module.bottomLeft;
+      colorOf = module.colorOf;
+      drawStar = module.drawStar;
+      drawShadow = module.drawShadow;
     }, function (module) {
       animalArtFrame = module.animalArtFrame;
       artMetaOf = module.artMetaOf;
     }, function (module) {
-      UI_COLORS = module.UI_COLORS;
-      animalColor = module.animalColor;
+      withAlpha = module.withAlpha;
+      mix = module.mix;
     }, function (module) {
       emojiOf = module.emojiOf;
     }],
     execute: function () {
       cclegacy._RF.push({}, "edb04micpxBy7+4+kgnYAG3", "ScreenView", undefined);
+      var ENTER_MS = 220;
+      var ENTER_RISE = 18;
       var ScreenView = exports('ScreenView', /*#__PURE__*/function () {
         function ScreenView(parent, visibleWidth, visibleHeight, callbacks) {
           this.root = void 0;
           this.content = void 0;
           this.graphics = void 0;
+          this.topGraphics = void 0;
           this.labels = void 0;
+          this.topLabels = void 0;
+          this.decor = null;
+          this.fade = void 0;
           this.callbacks = void 0;
           this.visibleWidth = void 0;
           this.visibleHeight = void 0;
           this.signature = '';
           this.confirmReset = false;
           this.data = null;
+          this.entering = false;
+          this.enterElapsed = 0;
+          this.lastScreen = null;
           this.visibleWidth = visibleWidth;
           this.visibleHeight = visibleHeight;
           this.callbacks = callbacks;
@@ -6997,6 +7187,11 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
           this.graphics = addGraphics(this.root);
           this.labels = new LabelPool(this.root, visibleHeight);
           this.content = newLayer('ScreenContent', this.root, visibleWidth, visibleHeight);
+          this.fade = this.content.addComponent(UIOpacity);
+          this.fade.opacity = 255;
+          var top = newLayer('ScreenTop', this.root, visibleWidth, visibleHeight);
+          this.topGraphics = addGraphics(top);
+          this.topLabels = new LabelPool(top, visibleHeight);
         }
         var _proto = ScreenView.prototype;
         _proto.render = function render(data) {
@@ -7006,17 +7201,41 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
           if (signature === this.signature) return;
           this.signature = signature;
           this.rebuild(data);
+        }
+
+        /** 由 GameEntry.update 驱动：结算/菜单弹层的入场淡入 + 上浮（约 220ms）。 */;
+        _proto.tick = function tick(dtSeconds) {
+          if (!this.entering) return;
+          this.enterElapsed += dtSeconds * 1000;
+          var t = Math.min(1, this.enterElapsed / ENTER_MS);
+          var eased = 1 - (1 - t) * (1 - t) * (1 - t);
+          this.fade.opacity = Math.round(255 * eased);
+          this.content.setPosition(0, -ENTER_RISE * (1 - eased));
+          if (t >= 1) {
+            this.entering = false;
+            this.fade.opacity = 255;
+            this.content.setPosition(0, 0);
+          }
         };
         _proto.rebuild = function rebuild(data) {
           this.graphics.clear();
+          this.topGraphics.clear();
           this.content.destroyAllChildren();
+          this.decor = null;
           this.labels.hideFrom(0);
+          this.topLabels.hideFrom(0);
+          this.entering = false;
+          this.fade.opacity = 255;
+          this.content.setPosition(0, 0);
           if (data.screen === 'Playing') {
+            this.lastScreen = 'Playing';
             if (data.toast) this.toast(data);
+            if (data.adsBusy) this.renderAdsBusy(data);
             return;
           }
-          // 半透明遮罩
-          this.fill(fullRect(data.layout), UI_COLORS.overlay, 150, 0);
+
+          // 半透明遮罩（叠在游戏画面上）
+          fillRound(this.graphics, fullRect(data.layout), this.visibleHeight, data.palette.overlay, 255, 0);
           switch (data.screen) {
             case 'Home':
               this.renderHome(data);
@@ -7042,296 +7261,493 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
           }
           if (data.adsBusy) this.renderAdsBusy(data);
           if (data.toast) this.toast(data);
-        };
+
+          // 入场：淡入 + 轻微上浮（只在切换界面时播，不因为 toast/数值刷新而重播）
+          if (this.lastScreen !== data.screen) {
+            this.entering = true;
+            this.enterElapsed = 0;
+            this.fade.opacity = 0;
+            this.content.setPosition(0, -ENTER_RISE);
+          }
+          this.lastScreen = data.screen;
+        }
+
+        // ---------------------------------------------------------------- 基础样式
+        ;
+
         _proto.panel = function panel(rect, data) {
-          this.fill(rect, data.palette.board, 250, 24);
-        };
-        _proto.renderHome = function renderHome(data) {
-          var _data$currentLevelId2,
-            _this = this;
-          var panel = _extends({}, resultRect(data.layout), {
-            y: 220,
-            height: 860
+          drawPanel(this.graphics, rect, this.visibleHeight, {
+            radius: 32,
+            top: data.palette.panelTop,
+            bottom: data.palette.panelBottom,
+            shadow: data.palette.shadow,
+            shadowAlpha: 0.38,
+            shadowOffset: 18,
+            border: data.palette.border,
+            highlight: data.palette.highlight
           });
-          this.panel(panel, data);
+        };
+        _proto.card = function card(rect, data, radius) {
+          if (radius === void 0) {
+            radius = 22;
+          }
+          fillGradient(this.graphics, rect, this.visibleHeight, radius, data.palette.cardTop, data.palette.cardBottom);
+          strokeRound(this.graphics, rect, this.visibleHeight, data.palette.border, 120, radius, 1, 0.5);
+        };
+        _proto.well = function well(rect, data, radius) {
+          if (radius === void 0) {
+            radius = 18;
+          }
+          fillRound(this.graphics, rect, this.visibleHeight, data.palette.well, 255, radius);
+          strokeRound(this.graphics, rect, this.visibleHeight, withAlpha('#000000', 0.16), 255, radius, 1.5, 1);
+        };
+        _proto.chip = function chip(rect, fill, radius, alpha) {
+          if (radius === void 0) {
+            radius = 14;
+          }
+          if (alpha === void 0) {
+            alpha = 255;
+          }
+          fillRound(this.graphics, rect, this.visibleHeight, fill, alpha, radius);
+        };
+        _proto.divider = function divider(rect, data) {
+          var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
+          this.graphics.strokeColor = colorOf(withAlpha(data.palette.text, 0.12));
+          this.graphics.lineWidth = 1;
+          this.graphics.moveTo(pos.x, pos.y);
+          this.graphics.lineTo(pos.x + rect.width, pos.y);
+          this.graphics.stroke();
+        }
+
+        /**
+         * 装饰层：画在按钮之上（content 内后创建的子节点），用于矢量星星等
+         * 需要压住按钮又跟随入场动画的元素。
+         */;
+        _proto.decorGraphics = function decorGraphics() {
+          if (!this.decor) {
+            var node = newLayer('ScreenDecor', this.content, this.visibleWidth, this.visibleHeight);
+            this.decor = addGraphics(node);
+          }
+          return this.decor;
+        };
+        _proto.drawStars = function drawStars(rect, stars, radius, spacing, data) {
+          var g = this.decorGraphics();
+          var cy = this.visibleHeight - (rect.y + rect.height / 2);
+          var cx = rect.x + rect.width / 2;
+          var count = 3;
+          for (var i = 0; i < count; i++) {
+            var filled = i < stars;
+            drawStar(g, cx + (i - (count - 1) / 2) * spacing, cy, radius, filled, filled ? data.palette.accent : withAlpha(data.palette.muted, 0.55), Math.max(1.5, radius * 0.16));
+          }
+        };
+        _proto.button = function button(rect, text, callback, data, variant, fontSize, outline) {
+          if (variant === void 0) {
+            variant = 'secondary';
+          }
+          if (fontSize === void 0) {
+            fontSize = 30;
+          }
+          var p = data.palette;
+          var style = variant === 'primary' ? {
+            fill: p.primary,
+            lip: p.primaryLip,
+            textColor: p.primaryText
+          } : variant === 'danger' ? {
+            fill: p.danger,
+            lip: mix(p.danger, '#000000', 0.22),
+            textColor: p.dangerText
+          } : variant === 'ghost' ? {
+            fill: mix(p.panelBottom, '#000000', 0.12),
+            lip: mix(p.panelBottom, '#000000', 0.22),
+            textColor: p.text
+          } : {
+            fill: p.secondary,
+            lip: p.secondaryLip,
+            textColor: p.secondaryText
+          };
+          makeButton(this.content, rect, text, this.visibleHeight, callback, {
+            fill: style.fill,
+            lip: style.lip,
+            textColor: style.textColor,
+            fontSize: fontSize,
+            radius: rect.height >= 90 ? 22 : 16,
+            outline: outline
+          });
+        }
+
+        // ---------------------------------------------------------------- 各屏
+        ;
+
+        _proto.renderHome = function renderHome(data) {
+          var _this = this,
+            _data$currentLevelId2;
           var t = function t(key, params) {
             return data.textOf(key, params);
           };
+          // 面板高度跟着按钮数量走：没有广告入口时不会留出尴尬的空档
+          var footerY = 640 + 92 + (data.canShowAd01 ? 16 + 64 : 0) + 24;
+          var panelHeight = footerY + 64 + 44;
+          var panel = _extends({}, resultRect(data.layout), {
+            y: 170,
+            height: panelHeight
+          });
+          this.panel(panel, data);
           this.labels.place(0, {
             x: panel.x,
-            y: panel.y + 40,
+            y: panel.y + 34,
             width: panel.width,
-            height: 70
+            height: 78
           }, t('app.title'), {
-            fontSize: 52,
+            fontSize: 58,
             color: data.palette.text,
+            shadow: true,
             visibleHeight: this.visibleHeight
           });
-          this.labels.place(1, {
-            x: panel.x,
-            y: panel.y + 120,
-            width: panel.width,
-            height: 40
-          }, t('hud.stamina') + " " + data.stamina + "   " + t('hud.leaves') + " " + data.leaves + "   " + t('result.stars') + " " + data.totalStars, {
-            fontSize: 26,
-            color: data.palette.text,
-            visibleHeight: this.visibleHeight
+
+          // 三条数值胶囊：体力 / 叶片 / 星级
+          var stats = [{
+            name: t('hud.stamina'),
+            value: String(data.stamina)
+          }, {
+            name: t('hud.leaves'),
+            value: String(data.leaves)
+          }, {
+            name: t('result.stars'),
+            value: String(data.totalStars)
+          }];
+          var pillW = 168;
+          var gap = 12;
+          var pillsW = stats.length * pillW + (stats.length - 1) * gap;
+          var statsY = panel.y + 140;
+          stats.forEach(function (stat, i) {
+            var rect = {
+              x: panel.x + (panel.width - pillsW) / 2 + i * (pillW + gap),
+              y: statsY,
+              width: pillW,
+              height: 112
+            };
+            _this.card(rect, data, 22);
+            _this.labels.place(1 + i * 2, {
+              x: rect.x,
+              y: rect.y + 10,
+              width: rect.width,
+              height: 58
+            }, stat.value, {
+              fontSize: 42,
+              color: data.palette.text,
+              visibleHeight: _this.visibleHeight
+            });
+            _this.labels.place(2 + i * 2, {
+              x: rect.x,
+              y: rect.y + 66,
+              width: rect.width,
+              height: 34
+            }, stat.name, {
+              fontSize: 20,
+              color: data.palette.muted,
+              visibleHeight: _this.visibleHeight
+            });
           });
-          var buttonW = 400;
-          var offset = 200;
           var nextLevel = (_data$currentLevelId2 = data.currentLevelId) != null ? _data$currentLevelId2 : firstUnlocked(data);
-          this.button(centerButton(panel, buttonW, 92, offset), t('home.start'), function () {
+          var buttonW = 460;
+          this.button(centerButton(panel, buttonW, 104, 300), t('home.start'), function () {
             if (nextLevel) _this.callbacks.onStartLevel(nextLevel);else _this.callbacks.onOpenLevels();
-          }, data);
-          offset += 116;
-          this.button(centerButton(panel, buttonW, 92, offset), t('home.levels'), this.callbacks.onOpenLevels, data);
-          offset += 116;
-          this.button(centerButton(panel, buttonW, 92, offset), t('home.gallery'), this.callbacks.onOpenGallery, data);
-          offset += 116;
-          this.button(centerButton(panel, buttonW, 92, offset), t('home.skins'), this.callbacks.onOpenSkins, data);
-          offset += 116;
+          }, data, 'primary', 34);
+          this.button(centerButton(panel, buttonW, 92, 424), t('home.levels'), this.callbacks.onOpenLevels, data, 'secondary', 30);
+          this.button(centerButton(panel, buttonW, 92, 532), t('home.gallery'), this.callbacks.onOpenGallery, data, 'secondary', 30);
+          this.button(centerButton(panel, buttonW, 92, 640), t('home.skins'), this.callbacks.onOpenSkins, data, 'secondary', 30);
           if (data.canShowAd01) {
-            this.button(centerButton(panel, buttonW, 92, offset), t('hud.stamina') + " +3 (AD01)", this.callbacks.onWatchStaminaAd, data, UI_COLORS.buttonActive);
-            offset += 116;
+            this.button(centerButton(panel, 320, 64, 640 + 92 + 16), t('hud.stamina') + " +3 (AD01)", this.callbacks.onWatchStaminaAd, data, 'ghost', 24);
           }
-          this.button(centerButton(panel, buttonW, 80, offset), t('skin.title') + ' / ' + t('common.close'), this.callbacks.onOpenSettings, data, UI_COLORS.panelLight);
+          this.button(centerButton(panel, 380, 64, footerY), t('settings.title'), this.callbacks.onOpenSettings, data, 'ghost', 24);
         };
         _proto.renderLevelSelect = function renderLevelSelect(data) {
           var _this2 = this;
           var panel = {
             x: data.layout.offsetX + 30,
-            y: 170,
+            y: 160,
             width: 690,
-            height: 960
+            height: 1000
           };
           this.panel(panel, data);
           this.labels.place(0, {
             x: panel.x,
-            y: panel.y + 20,
+            y: panel.y + 22,
             width: panel.width,
-            height: 60
+            height: 64
           }, data.textOf('levelSelect.title'), {
-            fontSize: 40,
+            fontSize: 44,
             color: data.palette.text,
+            shadow: true,
             visibleHeight: this.visibleHeight
           });
           var cols = 5;
           var cellW = (panel.width - 60) / cols;
-          var cellH = 118;
+          var cellH = 112;
           data.levelIds.forEach(function (levelId, i) {
             var row = Math.floor(i / cols);
             var col = i % cols;
             var rect = {
-              x: panel.x + 30 + col * cellW + 6,
-              y: panel.y + 100 + row * (cellH + 8),
-              width: cellW - 12,
+              x: panel.x + 30 + col * cellW + 5,
+              y: panel.y + 104 + row * (cellH + 10),
+              width: cellW - 10,
               height: cellH
             };
             var unlocked = data.isUnlocked(levelId);
             var stars = data.starsOf(levelId);
-            var text = levelId.replace('L', '') + "\n" + '★'.repeat(stars) + '☆'.repeat(3 - stars);
-            _this2.button(rect, text, function () {
+            var isCurrent = data.currentLevelId === levelId;
+            _this2.button(rect, '', function () {
               return _this2.callbacks.onStartLevel(levelId);
-            }, data, unlocked ? UI_COLORS.button : UI_COLORS.panelLight, 24);
+            }, data, unlocked ? 'secondary' : 'ghost', 34, isCurrent ? data.palette.accent : undefined);
+            _this2.labels.place(1 + i, {
+              x: rect.x,
+              y: rect.y + 14,
+              width: rect.width,
+              height: 48
+            }, levelId.replace('L', ''), {
+              fontSize: 34,
+              color: unlocked ? data.palette.text : withAlpha(data.palette.text, 0.55),
+              visibleHeight: _this2.visibleHeight
+            });
+            _this2.drawStars({
+              x: rect.x,
+              y: rect.y + 66,
+              width: rect.width,
+              height: 34
+            }, unlocked ? stars : 0, unlocked ? 11 : 9, unlocked ? 26 : 20, data);
           });
           this.button({
             x: panel.x + 30,
-            y: panel.y + panel.height - 100,
+            y: panel.y + panel.height - 96,
             width: panel.width - 60,
             height: 80
-          }, data.textOf('common.close'), this.callbacks.onHome, data, UI_COLORS.panelLight);
+          }, data.textOf('common.close'), this.callbacks.onHome, data, 'ghost', 28);
+          this.labels.hideFrom(1 + data.levelIds.length);
         };
         _proto.renderResult = function renderResult(data) {
           var panel = resultRect(data.layout);
           this.panel(panel, data);
           var result = data.result;
+          var t = data.textOf;
           if (!result) {
-            this.button(centerButton(panel, 400, 88, panel.height / 2), data.textOf('common.close'), this.callbacks.onHome, data);
+            this.button(centerButton(panel, 400, 88, panel.height / 2), t('common.close'), this.callbacks.onHome, data, 'secondary');
             return;
           }
-          var t = data.textOf;
+          var won = result.outcome === 'won';
           this.labels.place(0, {
             x: panel.x,
-            y: panel.y + 40,
+            y: panel.y + 34,
             width: panel.width,
-            height: 70
-          }, result.outcome === 'won' ? t('result.winTitle') : t('result.loseTitle'), {
-            fontSize: 52,
+            height: 78
+          }, won ? t('result.winTitle') : t('result.loseTitle'), {
+            fontSize: 54,
+            color: data.palette.text,
+            shadow: true,
+            visibleHeight: this.visibleHeight
+          });
+          if (won) {
+            this.drawStars({
+              x: panel.x,
+              y: panel.y + 140,
+              width: panel.width,
+              height: 96
+            }, result.stars, 30, 78, data);
+          }
+          var pill = {
+            x: panel.x + 120,
+            y: panel.y + 250,
+            width: panel.width - 240,
+            height: 66
+          };
+          this.card(pill, data, 33);
+          this.labels.place(2, pill, t('result.leaves') + " +" + result.leaves + "    " + t('hud.leaves') + " " + data.leaves, {
+            fontSize: 28,
             color: data.palette.text,
             visibleHeight: this.visibleHeight
           });
-          this.labels.place(1, {
-            x: panel.x,
-            y: panel.y + 130,
-            width: panel.width,
-            height: 80
-          }, result.outcome === 'won' ? '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars) : '', {
-            fontSize: 64,
-            color: data.palette.accent,
-            visibleHeight: this.visibleHeight
-          });
-          this.labels.place(2, {
-            x: panel.x,
-            y: panel.y + 220,
-            width: panel.width,
-            height: 44
-          }, t('result.leaves') + " +" + result.leaves + "   " + t('hud.leaves') + " " + data.leaves, {
-            fontSize: 30,
-            color: data.palette.text,
-            visibleHeight: this.visibleHeight
-          });
-          var offset = 300;
+          var offset = won ? 350 : 300;
           if (data.canDoubleAd) {
-            this.button(centerButton(panel, 460, 88, offset), t('result.double'), this.callbacks.onDoubleAd, data, UI_COLORS.buttonActive);
-            offset += 110;
+            this.button(centerButton(panel, 460, 88, offset), t('result.double'), this.callbacks.onDoubleAd, data, 'primary', 28);
+            offset += 106;
           } else if (result.doubled) {
             this.labels.place(3, {
               x: panel.x,
               y: panel.y + offset,
               width: panel.width,
-              height: 60
+              height: 56
             }, t('result.doubled'), {
-              fontSize: 28,
-              color: data.palette.accent,
+              fontSize: 26,
+              color: data.palette.success,
               visibleHeight: this.visibleHeight
             });
-            offset += 90;
+            offset += 76;
           }
-          if (result.outcome === 'won') {
-            this.button(centerButton(panel, 460, 92, offset), t('result.next'), this.callbacks.onNextLevel, data);
-            offset += 116;
+          if (won) {
+            this.button(centerButton(panel, 460, 92, offset), t('result.next'), this.callbacks.onNextLevel, data, 'primary', 32);
+            offset += 110;
           }
-          this.button(centerButton(panel, 460, 92, offset), t('result.replay'), this.callbacks.onReplay, data, UI_COLORS.panelLight);
-          offset += 116;
-          this.button(centerButton(panel, 460, 92, offset), t('result.home'), this.callbacks.onHome, data, UI_COLORS.panelLight);
+          this.button(centerButton(panel, 460, 92, offset), t('result.replay'), this.callbacks.onReplay, data, 'secondary', 30);
+          offset += 110;
+          this.button(centerButton(panel, 460, 92, offset), t('result.home'), this.callbacks.onHome, data, 'ghost', 30);
         };
         _proto.renderPaused = function renderPaused(data) {
           var panel = resultRect(data.layout);
           this.panel(panel, data);
           this.labels.place(0, {
             x: panel.x,
-            y: panel.y + 60,
+            y: panel.y + 54,
             width: panel.width,
-            height: 70
+            height: 78
           }, data.textOf('pause.title'), {
-            fontSize: 48,
+            fontSize: 50,
             color: data.palette.text,
+            shadow: true,
             visibleHeight: this.visibleHeight
           });
-          var offset = 220;
-          this.button(centerButton(panel, 420, 92, offset), data.textOf('pause.resume'), this.callbacks.onResume, data);
-          offset += 116;
-          this.button(centerButton(panel, 420, 92, offset), data.textOf('pause.restart'), this.callbacks.onRestart, data, UI_COLORS.panelLight);
-          offset += 116;
-          this.button(centerButton(panel, 420, 92, offset), data.textOf('pause.quit'), this.callbacks.onHome, data, UI_COLORS.panelLight);
+          this.button(centerButton(panel, 420, 92, 220), data.textOf('pause.resume'), this.callbacks.onResume, data, 'primary', 32);
+          this.button(centerButton(panel, 420, 92, 330), data.textOf('pause.restart'), this.callbacks.onRestart, data, 'secondary', 28);
+          this.button(centerButton(panel, 420, 92, 440), data.textOf('pause.quit'), this.callbacks.onHome, data, 'ghost', 26);
         };
         _proto.renderGallery = function renderGallery(data) {
           var _this3 = this;
+          var rows = Math.max(1, Math.ceil(data.animals.length / 4));
           var panel = _extends({}, resultRect(data.layout), {
             y: 200,
-            height: 900
+            height: 152 + rows * 134 + 110
           });
           this.panel(panel, data);
           this.labels.place(0, {
             x: panel.x,
-            y: panel.y + 20,
+            y: panel.y + 26,
             width: panel.width,
-            height: 60
+            height: 64
           }, data.textOf('gallery.title'), {
-            fontSize: 40,
+            fontSize: 44,
             color: data.palette.text,
+            shadow: true,
             visibleHeight: this.visibleHeight
           });
           this.labels.place(1, {
             x: panel.x,
-            y: panel.y + 80,
+            y: panel.y + 92,
             width: panel.width,
-            height: 36
+            height: 40
           }, data.textOf('gallery.progress', {
             done: data.collected.length,
             total: data.animals.length
           }), {
             fontSize: 24,
-            color: data.palette.text,
+            color: data.palette.muted,
             visibleHeight: this.visibleHeight
           });
           var cols = 4;
           var cellW = (panel.width - 60) / cols;
-          var cellH = 120;
+          var cellH = 126;
           data.animals.forEach(function (animal, i) {
             var collected = data.collected.includes(animal.id);
             var row = Math.floor(i / cols);
             var col = i % cols;
             var rect = {
-              x: panel.x + 30 + col * cellW + 4,
-              y: panel.y + 140 + row * (cellH + 6),
-              width: cellW - 8,
+              x: panel.x + 30 + col * cellW + 5,
+              y: panel.y + 152 + row * (cellH + 8),
+              width: cellW - 10,
               height: cellH
             };
-            _this3.fill(rect, collected ? animalColor(animal.id) : UI_COLORS.panelLight, 255, 12);
+            _this3.well(rect, data, 20);
             var artRect = {
               x: rect.x,
-              y: rect.y + 4,
+              y: rect.y + 8,
               width: rect.width,
-              height: 64
+              height: 68
             };
             if (!(collected && _this3.drawAnimalArt(artRect, animal.id))) {
               var emoji = collected ? emojiOf(animal.id) : '❔';
-              _this3.labels.place(10 + i * 2, {
+              _this3.labels.place(2 + i * 2, {
                 x: rect.x,
-                y: rect.y + 10,
+                y: rect.y + 12,
                 width: rect.width,
-                height: 60
+                height: 62
               }, emoji, {
                 fontSize: 44,
                 visibleHeight: _this3.visibleHeight
               });
             }
-            _this3.labels.place(11 + i * 2, {
+            _this3.labels.place(3 + i * 2, {
               x: rect.x,
-              y: rect.y + 66,
+              y: rect.y + 82,
               width: rect.width,
-              height: 44
+              height: 38
             }, collected ? animal.name : data.textOf('levelSelect.locked'), {
               fontSize: 22,
+              color: collected ? data.palette.text : data.palette.muted,
               visibleHeight: _this3.visibleHeight
             });
           });
           this.button({
             x: panel.x + 30,
-            y: panel.y + panel.height - 100,
+            y: panel.y + panel.height - 96,
             width: panel.width - 60,
             height: 80
-          }, data.textOf('common.close'), this.callbacks.onClose, data, UI_COLORS.panelLight);
+          }, data.textOf('common.close'), this.callbacks.onClose, data, 'ghost', 28);
         };
         _proto.renderSkins = function renderSkins(data) {
           var _this4 = this;
-          var panel = resultRect(data.layout);
+          var panel = _extends({}, resultRect(data.layout), {
+            y: 250,
+            height: 108 + data.skins.length * 132 + 96 + 30
+          });
           this.panel(panel, data);
           this.labels.place(0, {
             x: panel.x,
-            y: panel.y + 20,
+            y: panel.y + 24,
             width: panel.width,
-            height: 60
+            height: 64
           }, data.textOf('skin.title'), {
-            fontSize: 40,
+            fontSize: 44,
             color: data.palette.text,
+            shadow: true,
             visibleHeight: this.visibleHeight
           });
           data.skins.forEach(function (skin, i) {
             var row = {
               x: panel.x + 30,
-              y: panel.y + 100 + i * 120,
+              y: panel.y + 108 + i * 132,
               width: panel.width - 60,
-              height: 104
+              height: 116
             };
             var state = data.skinRow(skin.id);
-            _this4.fill(row, UI_COLORS.panelLight, 255, 14);
-            _this4.labels.place(1 + i * 3, {
-              x: row.x + 16,
-              y: row.y + 8,
-              width: row.width - 32,
-              height: 40
+            _this4.card(row, data, 20);
+            // 皮肤色卡：一眼看到这套配色
+            var swatch = {
+              x: row.x + 14,
+              y: row.y + 14,
+              width: 88,
+              height: row.height - 28
+            };
+            _this4.chip(swatch, skin.palette.board, 16);
+            _this4.chip({
+              x: swatch.x + 10,
+              y: swatch.y + 10,
+              width: 30,
+              height: 30
+            }, skin.palette.cell, 10);
+            _this4.chip({
+              x: swatch.x + 48,
+              y: swatch.y + 10,
+              width: 30,
+              height: 30
+            }, skin.palette.hole, 10);
+            _this4.chip({
+              x: swatch.x + 10,
+              y: swatch.y + 48,
+              width: 30,
+              height: 30
+            }, skin.palette.accent, 10);
+            _this4.labels.place(1 + i * 2, {
+              x: row.x + 116,
+              y: row.y + 14,
+              width: row.width - 330,
+              height: 44
             }, "" + skin.name + (state.equipped ? " \xB7 " + data.textOf('skin.equipped') : ''), {
               fontSize: 28,
               color: data.palette.text,
@@ -7339,63 +7755,103 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
               visibleHeight: _this4.visibleHeight
             });
             var actionRect = {
-              x: row.x + row.width - 210,
-              y: row.y + 14,
+              x: row.x + row.width - 208,
+              y: row.y + 18,
               width: 190,
-              height: 76
+              height: 80
             };
             if (state.unlocked) {
               _this4.button(actionRect, data.textOf('skin.equipped'), function () {
                 return _this4.callbacks.onEquipSkin(skin.id);
-              }, data, UI_COLORS.buttonActive, 24);
+              }, data, 'primary', 24);
             } else if (state.canWatchAd) {
               _this4.button(actionRect, data.textOf('skin.unlockAd'), function () {
                 return _this4.callbacks.onUnlockSkinAd(skin.id);
-              }, data, UI_COLORS.buttonActive, 22);
+              }, data, 'secondary', 22);
             } else {
-              _this4.labels.place(2 + i * 3, {
+              _this4.labels.place(2 + i * 2, {
                 x: row.x + row.width - 220,
-                y: row.y + 30,
+                y: row.y + 34,
                 width: 200,
-                height: 44
+                height: 48
               }, data.textOf('skin.locked'), {
                 fontSize: 22,
-                color: UI_COLORS.textMuted,
+                color: data.palette.muted,
+                align: 'right',
                 visibleHeight: _this4.visibleHeight
               });
             }
           });
           this.button({
             x: panel.x + 30,
-            y: panel.y + panel.height - 100,
+            y: panel.y + panel.height - 96,
             width: panel.width - 60,
             height: 80
-          }, data.textOf('common.close'), this.callbacks.onClose, data, UI_COLORS.panelLight);
+          }, data.textOf('common.close'), this.callbacks.onClose, data, 'ghost', 28);
         };
         _proto.renderSettings = function renderSettings(data) {
           var _this5 = this;
           var panel = _extends({}, resultRect(data.layout), {
-            height: 640
+            y: 250,
+            height: 680
           });
           this.panel(panel, data);
+          this.labels.place(0, {
+            x: panel.x,
+            y: panel.y + 24,
+            width: panel.width,
+            height: 64
+          }, data.textOf('settings.title'), {
+            fontSize: 34,
+            color: data.palette.text,
+            shadow: true,
+            visibleHeight: this.visibleHeight
+          });
           var rows = [{
-            key: 'music',
+            name: data.textOf('settings.music'),
             value: data.settings.music,
             cb: this.callbacks.onToggleMusic
           }, {
-            key: 'sfx',
+            name: data.textOf('settings.sfx'),
             value: data.settings.sfx,
             cb: this.callbacks.onToggleSfx
           }, {
-            key: 'haptics',
+            name: data.textOf('settings.haptics'),
             value: data.settings.haptics,
             cb: this.callbacks.onToggleHaptics
           }];
           rows.forEach(function (row, i) {
-            var rect = centerButton(panel, 420, 80, 90 + i * 96);
-            _this5.button(rect, row.key + " : " + (row.value ? 'ON' : 'OFF'), row.cb, data, UI_COLORS.panelLight);
+            var rect = {
+              x: panel.x + 30,
+              y: panel.y + 110 + i * 104,
+              width: panel.width - 60,
+              height: 88
+            };
+            _this5.card(rect, data, 20);
+            _this5.labels.place(1 + i, {
+              x: rect.x + 24,
+              y: rect.y + 12,
+              width: rect.width - 220,
+              height: 64
+            }, row.name, {
+              fontSize: 30,
+              color: data.palette.text,
+              align: 'left',
+              visibleHeight: _this5.visibleHeight
+            });
+            _this5.button({
+              x: rect.x + rect.width - 172,
+              y: rect.y + 14,
+              width: 152,
+              height: 60
+            }, row.value ? 'ON' : 'OFF', row.cb, data, row.value ? 'primary' : 'ghost', 24);
           });
-          this.button(centerButton(panel, 420, 80, 90 + rows.length * 96), this.confirmReset ? data.textOf('common.yes') : "" + data.textOf('confirm.clearProgress'), function () {
+          this.button({
+            x: panel.x + 30,
+            y: panel.y + 110 + rows.length * 104 + 12,
+            width: panel.width - 60,
+            height: 76
+          }, this.confirmReset ? data.textOf('common.yes') : data.textOf('confirm.clearProgress'), function () {
             if (_this5.confirmReset) {
               _this5.confirmReset = false;
               _this5.callbacks.onResetProgress();
@@ -7404,52 +7860,72 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
               _this5.signature = '';
               if (_this5.data) _this5.render(_this5.data);
             }
-          }, data, UI_COLORS.invalid);
-          this.button(centerButton(panel, 420, 80, 90 + (rows.length + 1) * 96), data.textOf('common.close'), this.callbacks.onClose, data, UI_COLORS.panelLight);
+          }, data, 'danger', 24);
+          this.button({
+            x: panel.x + 30,
+            y: panel.y + panel.height - 90,
+            width: panel.width - 60,
+            height: 72
+          }, data.textOf('common.close'), this.callbacks.onClose, data, 'ghost', 28);
         };
         _proto.renderAdsBusy = function renderAdsBusy(data) {
-          this.fill(fullRect(data.layout), UI_COLORS.overlay, 190, 0);
-          this.labels.place(80, {
-            x: 0,
-            y: this.visibleHeight / 2 - 40,
-            width: this.visibleWidth,
-            height: 80
+          fillRound(this.topGraphics, fullRect(data.layout), this.visibleHeight, data.palette.overlay, 240, 0);
+          var card = {
+            x: 115,
+            y: this.visibleHeight / 2 - 90,
+            width: 520,
+            height: 180
+          };
+          drawPanel(this.topGraphics, card, this.visibleHeight, {
+            radius: 28,
+            top: data.palette.panelTop,
+            bottom: data.palette.panelBottom,
+            shadow: data.palette.shadow,
+            border: data.palette.border,
+            highlight: data.palette.highlight
+          });
+          this.topLabels.place(0, {
+            x: card.x,
+            y: card.y + 30,
+            width: card.width,
+            height: 120
           }, data.textOf('ad.playing'), {
-            fontSize: 34,
+            fontSize: 32,
+            color: data.palette.text,
             visibleHeight: this.visibleHeight
           });
         };
         _proto.toast = function toast(data) {
           var _data$toast2;
           var rect = {
-            x: data.layout.offsetX + 60,
-            y: this.visibleHeight - 300,
-            width: 630,
-            height: 80
+            x: data.layout.offsetX + 75,
+            y: 158,
+            width: 600,
+            height: 82
           };
-          this.fill(rect, UI_COLORS.panel, 230, 16);
-          this.labels.place(60, rect, (_data$toast2 = data.toast) != null ? _data$toast2 : '', {
+          drawShadow(this.topGraphics, rect, this.visibleHeight, data.palette.shadow, {
+            radius: 20,
+            offsetY: 10,
+            alpha: 0.3
+          });
+          fillRound(this.topGraphics, rect, this.visibleHeight, data.palette.panelTop, 250, 20);
+          strokeRound(this.topGraphics, rect, this.visibleHeight, data.palette.border, 255, 20, 1.5, 0.75);
+          fillRound(this.topGraphics, {
+            x: rect.x + 16,
+            y: rect.y + 20,
+            width: 4,
+            height: rect.height - 40
+          }, this.visibleHeight, data.palette.accent, 255, 2);
+          this.topLabels.place(0, {
+            x: rect.x + 30,
+            y: rect.y + 8,
+            width: rect.width - 46,
+            height: rect.height - 16
+          }, (_data$toast2 = data.toast) != null ? _data$toast2 : '', {
             fontSize: 28,
+            color: data.palette.text,
             visibleHeight: this.visibleHeight
           });
-        };
-        _proto.button = function button(rect, text, callback, data, fill, fontSize) {
-          if (fill === void 0) {
-            fill = UI_COLORS.button;
-          }
-          if (fontSize === void 0) {
-            fontSize = 30;
-          }
-          makeButton(this.content, rect, text, this.visibleHeight, callback, {
-            fill: fill,
-            fontSize: fontSize
-          });
-        };
-        _proto.fill = function fill(rect, hex, alpha, radius) {
-          var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
-          this.graphics.fillColor = colorOf(hex, alpha);
-          if (radius > 0) this.graphics.roundRect(pos.x, pos.y, rect.width, rect.height, radius);else this.graphics.rect(pos.x, pos.y, rect.width, rect.height);
-          this.graphics.fill();
         }
 
         /** 图鉴格子里的动物贴图；没有美术时返回 false，调用方回退 emoji。 */;
@@ -8127,6 +8603,296 @@ System.register("chunks:///_virtual/stars.ts", ['cc'], function (exports) {
   };
 });
 
+System.register("chunks:///_virtual/style.ts", ['cc', './theme.ts'], function (exports) {
+  var cclegacy, Color, hexToRgba, withAlpha;
+  return {
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+      Color = module.Color;
+    }, function (module) {
+      hexToRgba = module.hexToRgba;
+      withAlpha = module.withAlpha;
+    }],
+    execute: function () {
+      exports({
+        bottomLeft: bottomLeft,
+        colorOf: colorOf,
+        drawButtonFace: drawButtonFace,
+        drawGlow: drawGlow,
+        drawPanel: drawPanel,
+        drawPill: drawPill,
+        drawShadow: drawShadow,
+        drawStar: drawStar,
+        drawWell: drawWell,
+        fillGradient: fillGradient,
+        fillRound: fillRound,
+        rgbaOf: rgbaOf,
+        strokeRound: strokeRound
+      });
+      cclegacy._RF.push({}, "d99edjI8n9LVI+1iajYL6gI", "style", undefined);
+      function colorOf(hex, alpha) {
+        if (alpha === void 0) {
+          alpha = 255;
+        }
+        var _hexToRgba = hexToRgba(hex, alpha),
+          r = _hexToRgba.r,
+          g = _hexToRgba.g,
+          b = _hexToRgba.b,
+          a = _hexToRgba.a;
+        return new Color(r, g, b, a);
+      }
+
+      /** 设计坐标（左上角原点）→ 节点坐标（左下角原点）。 */
+      function bottomLeft(x, y, height, visibleHeight) {
+        return {
+          x: x,
+          y: visibleHeight - y - height
+        };
+      }
+
+      /** 解析 #rrggbb / #rrggbbaa；给需要手算混色的地方用。 */
+      function rgbaOf(hex, alpha) {
+        if (alpha === void 0) {
+          alpha = 255;
+        }
+        return hexToRgba(hex, alpha);
+      }
+      function fillRound(g, rect, visibleHeight, hex, alpha, radius) {
+        if (alpha === void 0) {
+          alpha = 255;
+        }
+        if (radius === void 0) {
+          radius = 0;
+        }
+        var pos = bottomLeft(rect.x, rect.y, rect.height, visibleHeight);
+        g.fillColor = colorOf(hex, alpha);
+        if (radius > 0) g.roundRect(pos.x, pos.y, rect.width, rect.height, Math.min(radius, Math.min(rect.width, rect.height) / 2));else g.rect(pos.x, pos.y, rect.width, rect.height);
+        g.fill();
+      }
+      function strokeRound(g, rect, visibleHeight, hex, alpha, radius, lineWidth, inset) {
+        if (lineWidth === void 0) {
+          lineWidth = 2;
+        }
+        if (inset === void 0) {
+          inset = 0;
+        }
+        var pos = bottomLeft(rect.x + inset, rect.y + inset, rect.height - inset * 2, visibleHeight);
+        g.strokeColor = colorOf(hex, alpha);
+        g.lineWidth = lineWidth;
+        g.roundRect(pos.x, pos.y, Math.max(1, rect.width - inset * 2), Math.max(1, rect.height - inset * 2), Math.max(0, Math.min(radius, Math.min(rect.width, rect.height) / 2) - inset));
+        g.stroke();
+      }
+      function cornerInset(distance, radius) {
+        if (radius <= 0) return 0;
+        if (distance >= radius) return 0;
+        var d = Math.max(0, distance);
+        var inner = radius * radius - (radius - d) * (radius - d);
+        return radius - Math.sqrt(Math.max(0, inner));
+      }
+
+      /** 圆角矩形竖向渐变（分带填充，圆角处按圆弧收窄，不会漏出方角）。 */
+      function fillGradient(g, rect, visibleHeight, radius, top, bottom, steps) {
+        var pos = bottomLeft(rect.x, rect.y, rect.height, visibleHeight);
+        var w = rect.width;
+        var h = rect.height;
+        var r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        g.fillColor = colorOf(bottom);
+        if (r > 0) g.roundRect(pos.x, pos.y, w, h, r);else g.rect(pos.x, pos.y, w, h);
+        g.fill();
+        if (top === bottom || h <= 0) return;
+
+        // 只在上下两个圆角区域细分，中间一整段；每条带按它最靠近圆角的那条边取内缩量，
+        // 这样既不会露出方角，也不会在直边上留下一条“底色边”。
+        var edge = Math.min(r, h / 2);
+        // 圆角区细分成 8 段左右，中间按每 ~20px 一条；够密才不会出现色带，
+        // 同时总条数仍在几十个 quad 的量级（Graphics 只有一个 draw call）。
+        var cornerSteps = Math.max(4, Math.min(18, Math.round(edge / 2)));
+        var midSteps = Math.max(2, Math.min(64, Math.round((h - edge * 2) / 20)));
+        var cuts = [0];
+        for (var i = 0; i <= cornerSteps; i++) cuts.push(edge * i / cornerSteps);
+        for (var _i = 1; _i < midSteps; _i++) cuts.push(edge + (h - edge * 2) * _i / midSteps);
+        cuts.push(h - edge);
+        for (var _i2 = 0; _i2 <= cornerSteps; _i2++) cuts.push(h - edge + edge * _i2 / cornerSteps);
+        for (var k = 0; k < cuts.length - 1; k++) {
+          var _cuts$k, _cuts;
+          var a = (_cuts$k = cuts[k]) != null ? _cuts$k : 0;
+          var b = (_cuts = cuts[k + 1]) != null ? _cuts : 0;
+          if (b - a < 0.01) continue;
+          var inset = Math.max(cornerInset(a, r), cornerInset(h - b, r));
+          var t = (a + b) / 2 / h;
+          g.fillColor = colorOf(mixHex(top, bottom, t));
+          g.rect(pos.x + inset, pos.y + h - b, Math.max(0.5, w - inset * 2), b - a + 0.6);
+          g.fill();
+        }
+      }
+      function mixHex(a, b, t) {
+        var ca = hexToRgba(a);
+        var cb = hexToRgba(b);
+        var mix = function mix(x, y) {
+          return Math.round(x + (y - x) * t);
+        };
+        return "#" + mix(ca.r, cb.r).toString(16).padStart(2, '0') + mix(ca.g, cb.g).toString(16).padStart(2, '0') + mix(ca.b, cb.b).toString(16).padStart(2, '0');
+      }
+      /** 柔和投影：3 层低透明度圆角矩形，越往下越大越淡。 */
+      function drawShadow(g, rect, visibleHeight, color, options) {
+        var _options$radius, _options$offsetY, _options$alpha, _options$spread;
+        if (options === void 0) {
+          options = {};
+        }
+        var radius = (_options$radius = options.radius) != null ? _options$radius : 24;
+        var offsetY = (_options$offsetY = options.offsetY) != null ? _options$offsetY : 12;
+        var alpha = (_options$alpha = options.alpha) != null ? _options$alpha : 0.32;
+        var spread = (_options$spread = options.spread) != null ? _options$spread : 10;
+        for (var i = 2; i >= 0; i--) {
+          var grow = spread * (0.35 + i * 0.5);
+          var layer = {
+            x: rect.x - grow,
+            y: rect.y - grow * 0.4 + offsetY * (0.45 + i * 0.28),
+            width: rect.width + grow * 2,
+            height: rect.height + grow * 0.8
+          };
+          fillRound(g, layer, visibleHeight, withAlpha(color, alpha * (0.5 - i * 0.12)), 255, radius + grow * 0.7);
+        }
+      }
+      /** 主面板：投影 + 渐变 + 描边 + 顶部高光。 */
+      function drawPanel(g, rect, visibleHeight, options) {
+        var _options$radius2;
+        var radius = (_options$radius2 = options.radius) != null ? _options$radius2 : 28;
+        if (options.shadow) {
+          var _options$shadowOffset, _options$shadowAlpha;
+          drawShadow(g, rect, visibleHeight, options.shadow, {
+            radius: radius,
+            offsetY: (_options$shadowOffset = options.shadowOffset) != null ? _options$shadowOffset : 14,
+            alpha: (_options$shadowAlpha = options.shadowAlpha) != null ? _options$shadowAlpha : 0.34
+          });
+        }
+        fillGradient(g, rect, visibleHeight, radius, options.top, options.bottom);
+        if (options.border) {
+          strokeRound(g, rect, visibleHeight, options.border, 255, radius, 1.5, 0.75);
+        }
+        if (options.rim !== false && options.highlight) {
+          var pos = bottomLeft(rect.x, rect.y, rect.height, visibleHeight);
+          g.strokeColor = colorOf(options.highlight);
+          g.lineWidth = 1.5;
+          g.moveTo(pos.x + radius * 0.8, pos.y + rect.height - 1.5);
+          g.lineTo(pos.x + rect.width - radius * 0.8, pos.y + rect.height - 1.5);
+          g.stroke();
+        }
+      }
+
+      /** 凹槽：内部填充 + 顶部内阴影 + 下缘微亮，用于托盘槽位 / 棋盘外框。 */
+      function drawWell(g, rect, visibleHeight, fill, radius, shadow) {
+        if (shadow === void 0) {
+          shadow = '000000';
+        }
+        fillRound(g, rect, visibleHeight, fill, 255, radius);
+        var pos = bottomLeft(rect.x, rect.y, rect.height, visibleHeight);
+        // 顶部内阴影：沿上缘一条渐隐的深色带
+        g.fillColor = colorOf(withAlpha(shadow, 0.28));
+        g.roundRect(pos.x + 1, pos.y + rect.height - 8, rect.width - 2, 7, radius * 0.7);
+        g.fill();
+        // 下缘反光
+        g.strokeColor = colorOf(withAlpha('#ffffff', 0.08));
+        g.lineWidth = 1;
+        g.moveTo(pos.x + radius, pos.y + 1.5);
+        g.lineTo(pos.x + rect.width - radius, pos.y + 1.5);
+        g.stroke();
+      }
+      /** 在节点本地坐标（0,0 起）画一个“厚度感”按钮。返回面高度，便于对齐文字。 */
+      function drawButtonFace(g, width, height, options) {
+        var _options$radius3, _options$highlight;
+        var radius = Math.min((_options$radius3 = options.radius) != null ? _options$radius3 : 20, Math.min(width, height) / 2);
+        var lip = Math.max(3, Math.round(height * 0.075));
+        g.clear();
+        if (options.pressed) {
+          // 按下：厚边被压扁，面整体下移
+          g.fillColor = colorOf(options.lip);
+          g.roundRect(0, 0, width, height, radius);
+          g.fill();
+          g.fillColor = colorOf(mixHex(options.fill, '#000000', 0.12));
+          g.roundRect(0, 1, width, height - 3, radius);
+          g.fill();
+        } else {
+          g.fillColor = colorOf(options.lip);
+          g.roundRect(0, 0, width, height, radius);
+          g.fill();
+          fillGradient(g, {
+            x: 0,
+            y: 0,
+            width: width,
+            height: height - lip
+          }, height, radius, mixHex(options.fill, '#ffffff', 0.14), options.fill);
+        }
+        // 顶部内高光
+        var top = options.pressed ? height - 3 : height;
+        g.strokeColor = colorOf((_options$highlight = options.highlight) != null ? _options$highlight : withAlpha('#ffffff', 0.34));
+        g.lineWidth = 1.5;
+        g.moveTo(radius * 0.9, top - 1.5);
+        g.lineTo(width - radius * 0.9, top - 1.5);
+        g.stroke();
+        // 外描边（顶面）
+        g.strokeColor = colorOf(withAlpha('#000000', 0.12));
+        g.lineWidth = 1;
+        g.roundRect(0.5, 0.5, width - 1, height - 1, radius);
+        g.stroke();
+        if (options.outline) {
+          g.strokeColor = colorOf(options.outline);
+          g.lineWidth = 3;
+          g.roundRect(1.5, 1.5, width - 3, height - 3, radius - 1);
+          g.stroke();
+        }
+      }
+
+      /** 胶囊标签底（HUD 数值、结算叶片）。 */
+      function drawPill(g, rect, visibleHeight, fill, alpha) {
+        if (alpha === void 0) {
+          alpha = 255;
+        }
+        fillRound(g, rect, visibleHeight, fill, alpha, Math.min(rect.height / 2, 24));
+      }
+
+      /** 五角星：图鉴/关卡/结算用矢量星，避免字体 emoji 在部分小游戏环境不显示。 */
+      function drawStar(g, centerX, centerY, radius, filled, color, lineWidth) {
+        if (lineWidth === void 0) {
+          lineWidth = 2;
+        }
+        var inner = radius * 0.45;
+        for (var i = 0; i < 10; i++) {
+          var angle = -Math.PI / 2 + i * Math.PI / 5;
+          var r = i % 2 === 0 ? radius : inner;
+          var x = centerX + Math.cos(angle) * r;
+          var y = centerY + Math.sin(angle) * r;
+          if (i === 0) g.moveTo(x, y);else g.lineTo(x, y);
+        }
+        g.close();
+        if (filled) {
+          g.fillColor = colorOf(color);
+          g.fill();
+        } else {
+          g.strokeColor = colorOf(color);
+          g.lineWidth = lineWidth;
+          g.stroke();
+        }
+      }
+
+      /** 软光斑：几层同心圆叠加，模拟径向渐变（用于背景聚光）。 */
+      function drawGlow(g, centerX, centerY, radiusX, radiusY, visibleHeight, color, alpha, layers) {
+        if (layers === void 0) {
+          layers = 6;
+        }
+        var cy = visibleHeight - centerY;
+        for (var i = layers; i >= 1; i--) {
+          var t = i / layers;
+          g.fillColor = colorOf(color, Math.round(alpha * 255 * (1 - t) * 1.6 / layers));
+          g.ellipse(centerX, cy, radiusX * t, radiusY * t);
+          g.fill();
+        }
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
 System.register("chunks:///_virtual/telemetry.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts'], function (exports) {
   var _createForOfIteratorHelperLoose, _createClass, cclegacy, TELEMETRY_BUFFER_MAX;
   return {
@@ -8227,20 +8993,105 @@ System.register("chunks:///_virtual/theme.ts", ['cc'], function (exports) {
       exports({
         animalColor: animalColor,
         hexToRgba: hexToRgba,
-        themeFromPalette: themeFromPalette
+        luminance: luminance,
+        mix: mix,
+        readableOn: readableOn,
+        themeFromPalette: themeFromPalette,
+        withAlpha: withAlpha
       });
       cclegacy._RF.push({}, "243a3xWg8xKvrQSADUJb4nE", "theme", undefined);
       /**
        * 主题与配色（§6.3 皮肤只改表现，不改规则）。纯数据，不 import cc。
+       *
+       * 只有 6 个基础色（SkinPalette）由皮肤数据提供，其余层次（面板、卡片、凹槽、
+       * 阴影、主/次按钮）全部由这 6 个色**推导**出来，所以新增皮肤时不用补设计 token，
+       * 也不会出现「换肤后按钮还是蓝色」的割裂感。
        */
-      function themeFromPalette(palette) {
+      var clamp01 = function clamp01(v) {
+        return v < 0 ? 0 : v > 1 ? 1 : v;
+      };
+      function channels(hex) {
+        var clean = hex.replace('#', '').slice(0, 6);
         return {
-          bg: palette.bg,
-          board: palette.board,
-          cell: palette.cell,
-          hole: palette.hole,
-          text: palette.text,
-          accent: palette.accent
+          r: parseInt(clean.slice(0, 2), 16) || 0,
+          g: parseInt(clean.slice(2, 4), 16) || 0,
+          b: parseInt(clean.slice(4, 6), 16) || 0
+        };
+      }
+      function toHex(value) {
+        var v = Math.round(clamp01(value / 255) * 255);
+        return v.toString(16).padStart(2, '0');
+      }
+
+      /** 线性混色：t=0 返回 a，t=1 返回 b。 */
+      function mix(a, b, t) {
+        var ca = channels(a);
+        var cb = channels(b);
+        var k = clamp01(t);
+        return "#" + toHex(ca.r + (cb.r - ca.r) * k) + toHex(ca.g + (cb.g - ca.g) * k) + toHex(ca.b + (cb.b - ca.b) * k);
+      }
+      var lighten = exports('lighten', function lighten(hex, amount) {
+        return mix(hex, '#ffffff', amount);
+      });
+      var darken = exports('darken', function darken(hex, amount) {
+        return mix(hex, '#000000', amount);
+      });
+
+      /** `#rrggbb` + 0..1 alpha → `#rrggbbaa`（Graphics 的 colorOf 支持 8 位）。 */
+      function withAlpha(hex, alpha) {
+        var base = hex.replace('#', '').slice(0, 6);
+        return "#" + base + toHex(clamp01(alpha) * 255);
+      }
+
+      /** 感知亮度 0..1（sRGB 加权，足够做「深/浅」判断）。 */
+      function luminance(hex) {
+        var _channels = channels(hex),
+          r = _channels.r,
+          g = _channels.g,
+          b = _channels.b;
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      }
+
+      /** 放在该底色上的可读文字色（深底给奶白，浅底给墨绿）。 */
+      function readableOn(hex) {
+        return luminance(hex) > 0.62 ? '#1f2a24' : '#fffdf5';
+      }
+      function themeFromPalette(palette) {
+        var isDark = luminance(palette.bg) < 0.5;
+        var board = palette.board,
+          cell = palette.cell,
+          hole = palette.hole,
+          text = palette.text,
+          accent = palette.accent,
+          bg = palette.bg;
+        var ink = readableOn(accent);
+        return {
+          bg: bg,
+          board: board,
+          cell: cell,
+          hole: hole,
+          text: text,
+          accent: accent,
+          isDark: isDark,
+          panelTop: lighten(board, isDark ? 0.1 : 0.04),
+          panelBottom: darken(board, isDark ? 0.16 : 0.08),
+          cardTop: lighten(board, isDark ? 0.16 : 0.02),
+          cardBottom: lighten(board, isDark ? 0.06 : 0.0),
+          well: mix(board, hole, isDark ? 0.34 : 0.18),
+          border: isDark ? withAlpha('#ffffff', 0.16) : withAlpha('#0d2a3a', 0.1),
+          shadow: isDark ? withAlpha('#000000', 0.34) : withAlpha('#123247', 0.18),
+          highlight: isDark ? withAlpha('#ffffff', 0.22) : withAlpha('#ffffff', 0.55),
+          muted: mix(text, board, isDark ? 0.42 : 0.48),
+          primary: accent,
+          primaryText: ink,
+          primaryLip: darken(accent, 0.26),
+          secondary: isDark ? lighten(board, 0.12) : lighten(board, 0.06),
+          secondaryText: text,
+          secondaryLip: isDark ? darken(board, 0.14) : darken(board, 0.12),
+          danger: isDark ? '#e5695f' : '#d1483f',
+          dangerText: '#fffdf5',
+          success: '#6fcf97',
+          overlay: isDark ? withAlpha('#04120c', 0.62) : withAlpha('#0b2230', 0.42)
         };
       }
 
@@ -8269,26 +9120,24 @@ System.register("chunks:///_virtual/theme.ts", ['cc'], function (exports) {
           a: a
         };
       }
+
+      /** 少量与皮肤无关的语义色（遮罩 / 合法性提示）。 */
       var UI_COLORS = exports('UI_COLORS', {
-        panel: '#1f2a33',
-        panelLight: '#2c3a46',
-        button: '#3d5a6c',
-        buttonActive: '#5b8aa3',
-        textOnDark: '#f2f5f7',
-        textMuted: '#9fb3c2',
         overlay: '#000000',
-        valid: '#4caf50',
-        invalid: '#e53935'
+        valid: '#5ad48a',
+        invalid: '#ef5350',
+        white: '#fffdf5'
       });
       cclegacy._RF.pop();
     }
   };
 });
 
-System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './animalArt.ts', './artSprites.ts', './theme.ts', './BoardView.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _createClass, cclegacy, trayRect, traySlotRects, pageCountOf, bottomLeft, colorOf, newLayer, addGraphics, LabelPool, animalArtFrame, artMetaOf, ArtSpriteLayer, animalColor, emojiOf;
+System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './style.ts', './animalArt.ts', './artSprites.ts', './theme.ts', './BoardView.ts'], function (exports) {
+  var _extends, _createForOfIteratorHelperLoose, _createClass, cclegacy, trayRect, traySlotRects, pageCountOf, newLayer, addGraphics, LabelPool, fillRound, fillGradient, strokeRound, bottomLeft, colorOf, animalArtFrame, artMetaOf, ArtSpriteLayer, withAlpha, mix, animalColor, emojiOf;
   return {
     setters: [function (module) {
+      _extends = module.extends;
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
       _createClass = module.createClass;
     }, function (module) {
@@ -8298,17 +9147,23 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
       traySlotRects = module.traySlotRects;
       pageCountOf = module.pageCountOf;
     }, function (module) {
-      bottomLeft = module.bottomLeft;
-      colorOf = module.colorOf;
       newLayer = module.newLayer;
       addGraphics = module.addGraphics;
       LabelPool = module.LabelPool;
+    }, function (module) {
+      fillRound = module.fillRound;
+      fillGradient = module.fillGradient;
+      strokeRound = module.strokeRound;
+      bottomLeft = module.bottomLeft;
+      colorOf = module.colorOf;
     }, function (module) {
       animalArtFrame = module.animalArtFrame;
       artMetaOf = module.artMetaOf;
     }, function (module) {
       ArtSpriteLayer = module.ArtSpriteLayer;
     }, function (module) {
+      withAlpha = module.withAlpha;
+      mix = module.mix;
       animalColor = module.animalColor;
     }, function (module) {
       emojiOf = module.emojiOf;
@@ -8323,6 +9178,7 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
           this.art = void 0;
           this.visibleHeight = void 0;
           this.slots = [];
+          this.signature = '';
           this.visibleHeight = visibleHeight;
           this.root = newLayer('TrayLayer', parent, visibleWidth, visibleHeight);
           this.graphics = addGraphics(this.root);
@@ -8331,11 +9187,21 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
         }
         var _proto = TrayView.prototype;
         _proto.render = function render(input) {
+          var signature = this.signatureOf(input);
+          if (signature === this.signature) return;
+          this.signature = signature;
           var g = this.graphics;
           g.clear();
           this.art.begin();
           var area = trayRect(input.layout);
-          this.fillRound(area, input.palette.board, 220, 20);
+          var p = input.palette;
+
+          // 底板：投影 + 渐变
+          fillRound(g, _extends({}, area, {
+            y: area.y + 10
+          }), this.visibleHeight, withAlpha(p.shadow, 0.2), 255, 30);
+          fillGradient(g, area, this.visibleHeight, 28, p.panelTop, p.panelBottom);
+          strokeRound(g, area, this.visibleHeight, p.border, 255, 28, 1.5, 0.75);
           var animals = input.level.animals;
           var rects = traySlotRects(input.layout, input.page, animals.length);
           var pageStart = Math.max(0, Math.min(input.page, pageCountOf(animals.length) - 1)) * rects.length;
@@ -8352,13 +9218,25 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
               rect: rect,
               placed: placed
             });
-            // 槽位底
-            this.fillRound({
-              x: rect.x + 4,
-              y: rect.y + 4,
-              width: rect.width - 8,
-              height: rect.height - 8
-            }, input.palette.hole, 90, 12);
+            var slot = {
+              x: rect.x + 6,
+              y: rect.y + 6,
+              width: rect.width - 12,
+              height: rect.height - 12
+            };
+            // 凹槽：落位后只留很淡的痕迹
+            fillRound(g, slot, this.visibleHeight, mix(p.well, p.panelBottom, placed ? 0.15 : 0), placed ? 110 : 255, 16);
+            if (!placed) {
+              var pos = bottomLeft(slot.x, slot.y, slot.height, this.visibleHeight);
+              g.fillColor = colorOf(withAlpha('#000000', 0.22));
+              g.roundRect(pos.x + 2, pos.y + slot.height - 7, slot.width - 4, 6, 10);
+              g.fill();
+              g.strokeColor = colorOf(withAlpha('#ffffff', 0.07));
+              g.lineWidth = 1;
+              g.moveTo(pos.x + 12, pos.y + 1);
+              g.lineTo(pos.x + slot.width - 12, pos.y + 1);
+              g.stroke();
+            }
             if (placed) continue;
             var shape = input.shapeOf(animal.uid);
             if (!shape) continue;
@@ -8380,11 +9258,11 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
               var rotated = rotation % 2 === 1;
               var widthCells = rotated ? meta.rows : meta.cols;
               var heightCells = rotated ? meta.cols : meta.rows;
-              var _cellSize = Math.min(30, (rect.width - 16) / widthCells, (rect.height - 16) / heightCells);
+              var _cellSize = Math.min(30, (rect.width - 24) / widthCells, (rect.height - 24) / heightCells);
               this.art.place(animal.uid, rect.x + rect.width / 2, rect.y + rect.height / 2, _cellSize * meta.cols, _cellSize * meta.rows, rotation, frame);
               continue;
             }
-            var cellSize = Math.min(30, (rect.width - 16) / (maxX + 1), (rect.height - 16) / (maxY + 1));
+            var cellSize = Math.min(30, (rect.width - 24) / (maxX + 1), (rect.height - 24) / (maxY + 1));
             var originX = rect.x + (rect.width - cellSize * (maxX + 1)) / 2;
             var originY = rect.y + (rect.height - cellSize * (maxY + 1)) / 2;
             var color = animalColor(animalId);
@@ -8398,7 +9276,7 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
                 width: cellSize,
                 height: cellSize
               };
-              this.fillRound(cell, color, 255, 6);
+              fillRound(g, cell, this.visibleHeight, color, 255, 6);
               this.labels.place(labelIndex, {
                 x: cell.x + cellSize * 0.1,
                 y: cell.y + cellSize * 0.1,
@@ -8413,12 +9291,28 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
           }
           this.art.end();
           this.labels.hideFrom(labelIndex);
+
+          // 分页圆点
+          var pages = pageCountOf(animals.length);
+          if (pages > 1) {
+            var centerX = area.x + area.width / 2;
+            var dotY = area.y + area.height - 20;
+            for (var _i = 0; _i < pages; _i++) {
+              var active = _i === Math.max(0, Math.min(input.page, pages - 1));
+              var _pos = bottomLeft(centerX + (_i - (pages - 1) / 2) * 22, dotY, 8, this.visibleHeight);
+              g.fillColor = colorOf(active ? p.accent : mix(p.text, p.panelBottom, 0.5), active ? 255 : 130);
+              g.circle(_pos.x, _pos.y + 4, active ? 5 : 3.5);
+              g.fill();
+            }
+          }
         };
-        _proto.fillRound = function fillRound(rect, hex, alpha, radius) {
-          var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
-          this.graphics.fillColor = colorOf(hex, alpha);
-          this.graphics.roundRect(pos.x, pos.y, rect.width, rect.height, radius);
-          this.graphics.fill();
+        _proto.signatureOf = function signatureOf(input) {
+          var placements = Array.from(input.placements.keys()).join(',');
+          var rotations = input.level.animals.map(function (a) {
+            return a.uid + ":" + input.rotationOf(a.uid);
+          }).join(',');
+          var p = input.palette;
+          return [input.level.id, input.page, placements, rotations, input.layout.visibleWidth, input.layout.visibleHeight, p.panelTop, p.panelBottom, p.well, p.accent, p.border].join('|');
         };
         _createClass(TrayView, [{
           key: "currentSlots",
