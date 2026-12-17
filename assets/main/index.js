@@ -285,52 +285,50 @@ System.register("chunks:///_virtual/ads.ts", ['./rollupPluginModLoBabelHelpers.j
   };
 });
 
-System.register("chunks:///_virtual/animalArt.ts", ['cc'], function (exports) {
-  var cclegacy, resources, ImageAsset, SpriteFrame;
+System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './bundled.generated.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, resources, ImageAsset, SpriteFrame, bboxOf, SHAPE_BY_ID, ANIMALS;
   return {
     setters: [function (module) {
+      _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
+      _asyncToGenerator = module.asyncToGenerator;
+      _regeneratorRuntime = module.regeneratorRuntime;
+    }, function (module) {
       cclegacy = module.cclegacy;
       resources = module.resources;
       ImageAsset = module.ImageAsset;
       SpriteFrame = module.SpriteFrame;
+    }, function (module) {
+      bboxOf = module.bboxOf;
+    }, function (module) {
+      SHAPE_BY_ID = module.SHAPE_BY_ID;
+    }, function (module) {
+      ANIMALS = module.ANIMALS;
     }],
     execute: function () {
       exports({
         animalArtFrame: animalArtFrame,
         animalArtLoaded: animalArtLoaded,
         artMetaOf: artMetaOf,
-        loadAnimalArt: loadAnimalArt
+        loadAnimalArt: loadAnimalArt,
+        releaseAnimalArt: releaseAnimalArt
       });
       cclegacy._RF.push({}, "3397cQROVRBs7rNjpE2sbiW", "animalArt", undefined);
-      var ANIMAL_ART = exports('ANIMAL_ART', {
-        A01: {
-          id: 'A01',
-          file: 'A01-rabbit',
-          cols: 1,
-          rows: 1
-        },
-        A07: {
-          id: 'A07',
-          file: 'A07-cat',
-          cols: 2,
-          rows: 2
-        },
-        A08: {
-          id: 'A08',
-          file: 'A08-corgi',
-          cols: 2,
-          rows: 2
-        },
-        A11: {
-          id: 'A11',
-          file: 'A11-fox',
-          cols: 2,
-          rows: 3
-        }
-      });
+      var animals = new Map();
+      for (var _iterator = _createForOfIteratorHelperLoose(ANIMALS), _step; !(_step = _iterator()).done;) {
+        var animal = _step.value;
+        var shape = SHAPE_BY_ID.get(animal.shapeId);
+        if (!shape) continue;
+        var _bboxOf = bboxOf(shape.cells),
+          width = _bboxOf.width,
+          height = _bboxOf.height;
+        animals.set(animal.id, {
+          cols: width,
+          rows: height
+        });
+      }
       var frames = new Map();
       function artMetaOf(animalId) {
-        return ANIMAL_ART[animalId];
+        return animals.get(animalId);
       }
 
       /** 已加载的贴图；未加载/加载失败返回 null（调用方回退 emoji）。 */
@@ -339,36 +337,80 @@ System.register("chunks:///_virtual/animalArt.ts", ['cc'], function (exports) {
         return (_frames$get = frames.get(animalId)) != null ? _frames$get : null;
       }
       function animalArtLoaded() {
-        return frames.size;
+        return Array.from(animals.keys()).filter(function (id) {
+          return frames.has(id);
+        }).length;
+      }
+      function artPath(id) {
+        return animals.has(id) || id === 'friends' || id === 'garden' ? "art/meadow/" + id : undefined;
+      }
+      var pending = new Map();
+      var generation = 0;
+
+      /** 同一张图只发一个请求。失败后保留回退图，下一次进关允许重试。 */
+      function requestFrame(id) {
+        if (frames.has(id)) return Promise.resolve(false);
+        var existing = pending.get(id);
+        if (existing) return existing;
+        var path = artPath(id);
+        if (!path) return Promise.resolve(false);
+        var current = generation;
+        var task = new Promise(function (resolve) {
+          resources.load(path, ImageAsset, function (err, image) {
+            if (current !== generation) return resolve(false);
+            if (err || !image) {
+              console.warn('[animalArt] 加载失败', id, err);
+              return resolve(false);
+            }
+            try {
+              frames.set(id, SpriteFrame.createWithImage(image));
+              resolve(true);
+            } catch (error) {
+              console.warn('[animalArt] 创建贴图失败', id, error);
+              resolve(false);
+            }
+          });
+        })["catch"](function (err) {
+          console.warn('[animalArt] 请求失败', id, err);
+          return false;
+        })["finally"](function () {
+          if (current === generation) pending["delete"](id);
+        });
+        pending.set(id, task);
+        return task;
+      }
+      function loadAnimalArt(_x) {
+        return _loadAnimalArt.apply(this, arguments);
       }
 
-      /**
-       * 预加载全部美术。失败静默降级（emoji 兜底），不阻塞启动。
-       * 必须在 resources bundle 可用后调用（GameEntry.initialize）。
-       */
-      function loadAnimalArt() {
-        var entries = Object.values(ANIMAL_ART);
-        return new Promise(function (resolve) {
-          var pending = entries.length;
-          if (pending === 0) {
-            resolve();
-            return;
-          }
-          var done = function done() {
-            pending -= 1;
-            if (pending === 0) resolve();
-          };
-          var _loop = function _loop() {
-            var meta = _entries[_i];
-            resources.load("art/animals/" + meta.file, ImageAsset, function (err, image) {
-              if (!err && image) frames.set(meta.id, SpriteFrame.createWithImage(image));else console.warn("[animalArt] \u52A0\u8F7D\u5931\u8D25\uFF1A" + meta.file, err);
-              done();
-            });
-          };
-          for (var _i = 0, _entries = entries; _i < _entries.length; _i++) {
-            _loop();
-          }
-        });
+      /** 资源缓存以游戏场景为界，丢弃仍在路上的旧场景回调。 */
+      function _loadAnimalArt() {
+        _loadAnimalArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(ids) {
+          var results;
+          return _regeneratorRuntime().wrap(function _callee$(_context) {
+            while (1) switch (_context.prev = _context.next) {
+              case 0:
+                _context.next = 2;
+                return Promise.all(ids.map(requestFrame));
+              case 2:
+                results = _context.sent;
+                return _context.abrupt("return", results.some(Boolean));
+              case 4:
+              case "end":
+                return _context.stop();
+            }
+          }, _callee);
+        }));
+        return _loadAnimalArt.apply(this, arguments);
+      }
+      function releaseAnimalArt() {
+        generation++;
+        pending.clear();
+        for (var _iterator2 = _createForOfIteratorHelperLoose(frames.values()), _step2; !(_step2 = _iterator2()).done;) {
+          var frame = _step2.value;
+          frame.destroy();
+        }
+        frames.clear();
       }
       cclegacy._RF.pop();
     }
@@ -398,6 +440,7 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
           this.node = void 0;
           this.visibleHeight = void 0;
           this.entries = new Map();
+          this.moving = new Set();
           this.used = new Set();
           this.visibleHeight = visibleHeight;
           this.node = newLayer(name, parent, visibleWidth, visibleHeight);
@@ -417,11 +460,16 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
          * @param baseHeight 未旋转包围盒高（设计稿像素）
          * @param rotation 模型朝向 0..3（顺时针次数）
          */;
-        _proto.place = function place(key, centerX, centerY, baseWidth, baseHeight, rotation, frame, opacity) {
+        _proto.place = function place(key, centerX, centerY, baseWidth, baseHeight, rotation, frame, opacity, bounce) {
+          var _entry;
           if (opacity === void 0) {
             opacity = 255;
           }
+          if (bounce === void 0) {
+            bounce = false;
+          }
           var entry = this.entries.get(key);
+          var appearing = !((_entry = entry) != null && _entry.node.active);
           if (!entry) {
             entry = this.create(key, rotation);
             this.entries.set(key, entry);
@@ -432,7 +480,20 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
           entry.node.setPosition(centerX, this.visibleHeight - centerY);
           if (entry.sprite.spriteFrame !== frame) entry.sprite.spriteFrame = frame;
           if (entry.opacity.opacity !== opacity) entry.opacity.opacity = opacity;
-          this.animate(entry, rotation);
+          if (appearing) {
+            entry.rotation = rotation;
+            entry.angle = entry.from = entry.to = entry.node.angle = -90 * rotation;
+            entry.node.setScale(1, 1, 1);
+            entry.landedAt = bounce ? Date.now() : 0;
+            if (bounce) this.moving.add(entry);
+          } else if (entry.rotation !== rotation) {
+            var steps = (rotation - entry.rotation + 4) % 4;
+            entry.from = entry.angle;
+            entry.to -= 90 * (steps === 3 ? -1 : steps);
+            entry.startedAt = Date.now();
+            entry.rotation = rotation;
+            this.moving.add(entry);
+          }
         }
 
         /** 每帧渲染后调用，隐藏本轮没用到的节点。 */;
@@ -441,7 +502,10 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
             var _step$value = _step.value,
               key = _step$value[0],
               entry = _step$value[1];
-            if (!this.used.has(key)) entry.node.active = false;
+            if (!this.used.has(key)) {
+              entry.node.active = false;
+              this.moving["delete"](entry);
+            }
           }
         };
         _proto.create = function create(key, rotation) {
@@ -465,34 +529,31 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
             angle: angle,
             from: angle,
             to: angle,
-            startedAt: 0
+            startedAt: 0,
+            landedAt: 0
           };
-        };
-        _proto.animate = function animate(entry, rotation) {
+        }
+
+        /** 棋盘状态没有变化时，仍要继续播放旋转和落位动画。 */;
+        _proto.tick = function tick() {
+          if (!this.moving.size) return;
           var now = Date.now();
-          if (entry.rotation !== rotation) {
-            // 只可能是 +1（点击旋转）或 -1（撤销回退），其余按最短方向处理
-            var steps = (rotation - entry.rotation + 4) % 4;
-            if (steps === 3) steps = -1;
-            var target = entry.angle - 90 * steps;
-            entry.from = entry.angle;
-            entry.to = target;
-            entry.startedAt = now;
-            entry.rotation = rotation;
-          }
-          if (entry.startedAt === 0 || entry.from === entry.to) {
-            entry.angle = entry.to;
-          } else {
-            var t = Math.min(1, (now - entry.startedAt) / ROTATE_MS);
-            // ease-out，和 90ms 的手感匹配
-            var eased = 1 - (1 - t) * (1 - t);
-            entry.angle = entry.from + (entry.to - entry.from) * eased;
-            if (t >= 1) {
-              entry.angle = entry.to;
-              entry.from = entry.to;
+          for (var _iterator2 = _createForOfIteratorHelperLoose(this.moving), _step2; !(_step2 = _iterator2()).done;) {
+            var entry = _step2.value;
+            if (entry.from !== entry.to) {
+              var t = Math.min(1, (now - entry.startedAt) / ROTATE_MS);
+              entry.angle = entry.to + (entry.from - entry.to) * Math.pow(1 - t, 2);
+              entry.node.angle = entry.angle;
+              if (t === 1) entry.from = entry.to;
             }
+            if (entry.landedAt) {
+              var _t = Math.min(1, (now - entry.landedAt) / 240);
+              var size = 1 + 0.09 * Math.sin(_t * Math.PI * 2) * (1 - _t);
+              entry.node.setScale(size, size, 1);
+              if (_t === 1) entry.landedAt = 0;
+            }
+            if (entry.from === entry.to && !entry.landedAt) this.moving["delete"](entry);
           }
-          entry.node.angle = entry.angle;
         };
         return ArtSpriteLayer;
       }());
@@ -576,19 +637,37 @@ System.register("chunks:///_virtual/board.ts", ['./rollupPluginModLoBabelHelpers
       }
 
       /** R-2.3 放置判定：越界 / 压洞 / 重叠依次返回错误码。 */
-      function canPlace(state, shape, rotation, anchor) {
+      function canPlace(state, shape, rotation, anchor, movingFrom) {
         if (rotation < 0 || rotation > 3) return 'INVALID_ROTATION';
         var cells = shapeCells(shape, rotation);
+        var _loop = function _loop() {
+            var _step$value = _step.value,
+              x = _step$value[0],
+              y = _step$value[1];
+            var gx = anchor[0] + x;
+            var gy = anchor[1] + y;
+            if (gx < 0 || gy < 0 || gx >= state.cols || gy >= state.rows) return {
+              v: 'OUT_OF_BOUNDS'
+            };
+            var i = idx(gx, gy, state.cols);
+            if (state.terrain[i] !== 1) return {
+              v: 'TERRAIN'
+            };
+            if (state.occupied[i] === 1) {
+              // 棋盘内拖动允许覆盖自身原位置，预览期间不改变任何占用。
+              if (!movingFrom || !shapeCells(shape, movingFrom.rotation).some(function (_ref) {
+                var ox = _ref[0],
+                  oy = _ref[1];
+                return movingFrom.anchor[0] + ox === gx && movingFrom.anchor[1] + oy === gy;
+              })) return {
+                v: 'OCCUPIED'
+              };
+            }
+          },
+          _ret;
         for (var _iterator = _createForOfIteratorHelperLoose(cells), _step; !(_step = _iterator()).done;) {
-          var _step$value = _step.value,
-            x = _step$value[0],
-            y = _step$value[1];
-          var gx = anchor[0] + x;
-          var gy = anchor[1] + y;
-          if (gx < 0 || gy < 0 || gx >= state.cols || gy >= state.rows) return 'OUT_OF_BOUNDS';
-          var i = idx(gx, gy, state.cols);
-          if (state.terrain[i] !== 1) return 'TERRAIN';
-          if (state.occupied[i] === 1) return 'OCCUPIED';
+          _ret = _loop();
+          if (_ret) return _ret.v;
         }
         return null;
       }
@@ -660,9 +739,9 @@ System.register("chunks:///_virtual/board.ts", ['./rollupPluginModLoBabelHelpers
         if (filled === void 0) {
           filled = [];
         }
-        var marks = new Set(filled.map(function (_ref) {
-          var x = _ref[0],
-            y = _ref[1];
+        var marks = new Set(filled.map(function (_ref2) {
+          var x = _ref2[0],
+            y = _ref2[1];
           return idx(x, y, state.cols);
         }));
         var lines = [];
@@ -681,10 +760,12 @@ System.register("chunks:///_virtual/board.ts", ['./rollupPluginModLoBabelHelpers
   };
 });
 
-System.register("chunks:///_virtual/boardMath.ts", ['cc', './constants.ts'], function (exports) {
-  var cclegacy, MAX_CELL_PX, MIN_CELL_PX, SNAP_RATIO;
+System.register("chunks:///_virtual/boardMath.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, cclegacy, MAX_CELL_PX, MIN_CELL_PX, SNAP_RATIO;
   return {
     setters: [function (module) {
+      _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
+    }, function (module) {
       cclegacy = module.cclegacy;
     }, function (module) {
       MAX_CELL_PX = module.MAX_CELL_PX;
@@ -693,6 +774,7 @@ System.register("chunks:///_virtual/boardMath.ts", ['cc', './constants.ts'], fun
     }],
     execute: function () {
       exports({
+        bboxOf: bboxOf,
         cellSizeOf: cellSizeOf,
         cellToPixel: cellToPixel,
         grabOffset: grabOffset,
@@ -704,11 +786,26 @@ System.register("chunks:///_virtual/boardMath.ts", ['cc', './constants.ts'], fun
         topLeftGrid: topLeftGrid
       });
       cclegacy._RF.push({}, "04255xkTZNEvICvSaORHRbg", "boardMath", undefined);
+      function bboxOf(cells) {
+        var width = 0;
+        var height = 0;
+        for (var _iterator = _createForOfIteratorHelperLoose(cells), _step; !(_step = _iterator()).done;) {
+          var _step$value = _step.value,
+            x = _step$value[0],
+            y = _step$value[1];
+          width = Math.max(width, x + 1);
+          height = Math.max(height, y + 1);
+        }
+        return {
+          width: width,
+          height: height
+        };
+      }
       var clamp = exports('clamp', function clamp(v, min, max) {
         return v < min ? min : v > max ? max : v;
       });
 
-      /** cellSize = clamp(min(boardW/cols, boardH/rows), 32, 96)（§4.5、§14.1）。 */
+      /** cellSize = clamp(min(boardW/cols, boardH/rows), 32, 180)（§4.5、§14.1）。 */
       function cellSizeOf(boardW, boardH, rows, cols) {
         return clamp(Math.min(boardW / cols, boardH / rows), MIN_CELL_PX, MAX_CELL_PX);
       }
@@ -791,16 +888,17 @@ System.register("chunks:///_virtual/boardMath.ts", ['cc', './constants.ts'], fun
 });
 
 System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './layout.ts', './nodes.ts', './style.ts', './animalArt.ts', './artSprites.ts', './theme.ts'], function (exports) {
-  var _extends, _createForOfIteratorHelperLoose, _createClass, cclegacy, layoutFor, cellToPixel, boardRect, newLayer, addGraphics, LabelPool, fillRound, fillGradient, strokeRound, bottomLeft, colorOf, animalArtFrame, artMetaOf, ArtSpriteLayer, withAlpha, mix, UI_COLORS, animalColor;
+  var _createForOfIteratorHelperLoose, _extends, _createClass, cclegacy, layoutFor, bboxOf, cellToPixel, boardRect, newLayer, addGraphics, LabelPool, fillRound, drawPaw, strokeRound, colorOf, bottomLeft, animalArtFrame, artMetaOf, ArtSpriteLayer, withAlpha, mix, UI_COLORS, animalColor;
   return {
     setters: [function (module) {
-      _extends = module.extends;
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
+      _extends = module.extends;
       _createClass = module.createClass;
     }, function (module) {
       cclegacy = module.cclegacy;
     }, function (module) {
       layoutFor = module.layoutFor;
+      bboxOf = module.bboxOf;
       cellToPixel = module.cellToPixel;
     }, function (module) {
       boardRect = module.boardRect;
@@ -810,10 +908,10 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
       LabelPool = module.LabelPool;
     }, function (module) {
       fillRound = module.fillRound;
-      fillGradient = module.fillGradient;
+      drawPaw = module.drawPaw;
       strokeRound = module.strokeRound;
-      bottomLeft = module.bottomLeft;
       colorOf = module.colorOf;
+      bottomLeft = module.bottomLeft;
     }, function (module) {
       animalArtFrame = module.animalArtFrame;
       artMetaOf = module.artMetaOf;
@@ -840,80 +938,121 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           height: layout.cellSize
         };
       };
-      var bboxOf = function bboxOf(cells) {
-        var width = 0;
-        var height = 0;
-        for (var _iterator = _createForOfIteratorHelperLoose(cells), _step; !(_step = _iterator()).done;) {
-          var _step$value = _step.value,
-            x = _step$value[0],
-            y = _step$value[1];
-          if (x + 1 > width) width = x + 1;
-          if (y + 1 > height) height = y + 1;
-        }
-        return {
-          width: width,
-          height: height
-        };
-      };
-      var BoardView = exports('BoardView', /*#__PURE__*/function () {
-        function BoardView(parent, visibleWidth, visibleHeight) {
-          this.root = void 0;
+
+      /** 两层分别管理自己的贴图和回退标签，避免拖动时影响已放置动物。 */
+      var AnimalLayer = /*#__PURE__*/function () {
+        function AnimalLayer(root, name, width, height) {
           this.graphics = void 0;
-          this.overlay = void 0;
           this.art = void 0;
           this.labels = void 0;
+          var node = newLayer(name, root, width, height);
+          this.graphics = addGraphics(node);
+          this.art = new ArtSpriteLayer(node, name + 'Art', width, height);
+          this.labels = new LabelPool(node, height);
+        }
+        var _proto = AnimalLayer.prototype;
+        _proto.begin = function begin() {
+          this.graphics.clear();
+          this.art.begin();
+        };
+        _proto.end = function end(labelCount) {
+          this.art.end();
+          this.labels.hideFrom(labelCount);
+        };
+        return AnimalLayer;
+      }();
+      var BoardView = exports('BoardView', /*#__PURE__*/function () {
+        function BoardView(parent, visibleWidth, visibleHeight) {
+          this.graphics = void 0;
+          this.highlight = void 0;
+          this.overlay = void 0;
+          this.garden = void 0;
+          this.placed = void 0;
+          this.dragging = void 0;
           this.visibleHeight = void 0;
           this.layout = {
             originX: 0,
             originY: 0,
             cellSize: 64
           };
-          this.signature = '';
+          this.previous = null;
+          // Session 原地更新 Map，单个 Placement 在移动或旋转时会被替换。
+          this.visiblePlacements = new Map();
+          this.artDirty = false;
           this.visibleHeight = visibleHeight;
-          this.root = newLayer('BoardLayer', parent, visibleWidth, visibleHeight);
-          this.graphics = addGraphics(this.root);
-          this.art = new ArtSpriteLayer(this.root, 'BoardArt', visibleWidth, visibleHeight);
-          var overlayNode = newLayer('BoardOverlay', this.root, visibleWidth, visibleHeight);
-          this.overlay = addGraphics(overlayNode);
-          this.labels = new LabelPool(this.root, visibleHeight);
+          var root = newLayer('BoardLayer', parent, visibleWidth, visibleHeight);
+          this.garden = new ArtSpriteLayer(root, 'Garden', visibleWidth, visibleHeight);
+          this.graphics = addGraphics(newLayer('Grid', root, visibleWidth, visibleHeight));
+          this.highlight = addGraphics(newLayer('HintFill', root, visibleWidth, visibleHeight));
+          this.placed = new AnimalLayer(root, 'Placed', visibleWidth, visibleHeight);
+          this.dragging = new AnimalLayer(root, 'Drag', visibleWidth, visibleHeight);
+          this.overlay = addGraphics(newLayer('BoardOverlay', root, visibleWidth, visibleHeight));
         }
-        var _proto = BoardView.prototype;
-        _proto.render = function render(input) {
-          var _input$hint, _input$hint2;
-          var signature = this.signatureOf(input);
-          if (signature === this.signature) return;
-          this.signature = signature;
+        var _proto2 = BoardView.prototype;
+        _proto2.tick = function tick() {
+          this.placed.art.tick();
+          this.dragging.art.tick();
+        };
+        _proto2.invalidateArt = function invalidateArt() {
+          this.artDirty = true;
+        };
+        _proto2.render = function render(input) {
+          var _input$hint;
+          var prev = this.previous;
+          var gridChanged = !prev || prev.level !== input.level || prev.layout.offsetX !== input.layout.offsetX || prev.safeTop !== input.safeTop || prev.palette.board !== input.palette.board || prev.palette.cell !== input.palette.cell || prev.palette.hole !== input.palette.hole;
+          if (gridChanged) this.renderGrid(input);
+          if (gridChanged || this.artDirty) this.renderGarden(input);
+          var placedChanged = gridChanged || this.artDirty || this.placementsChanged(input);
+          if (placedChanged) this.renderPlaced(input);
+          if (!prev || gridChanged || prev.hint !== input.hint || prev.palette.accent !== input.palette.accent || ((_input$hint = input.hint) == null ? void 0 : _input$hint.kind) === 'lift' && placedChanged) {
+            this.renderHint(input);
+          }
+          var a = prev == null ? void 0 : prev.drag;
+          var b = input.drag;
+          if (a || b) {
+            var _a$anchor, _b$anchor, _a$anchor2, _b$anchor2;
+            if (!a || !b || gridChanged || this.artDirty || a.uid !== b.uid || a.rotation !== b.rotation || a.valid !== b.valid || a.pixel.x !== b.pixel.x || a.pixel.y !== b.pixel.y || ((_a$anchor = a.anchor) == null ? void 0 : _a$anchor[0]) !== ((_b$anchor = b.anchor) == null ? void 0 : _b$anchor[0]) || ((_a$anchor2 = a.anchor) == null ? void 0 : _a$anchor2[1]) !== ((_b$anchor2 = b.anchor) == null ? void 0 : _b$anchor2[1])) {
+              this.renderDrag(input);
+            }
+          }
+          this.previous = input;
+          this.artDirty = false;
+        };
+        _proto2.placementsChanged = function placementsChanged(input) {
+          var visible = 0;
+          for (var _iterator = _createForOfIteratorHelperLoose(input.placements), _step; !(_step = _iterator()).done;) {
+            var _input$drag;
+            var _step$value = _step.value,
+              _uid = _step$value[0],
+              placement = _step$value[1];
+            if (((_input$drag = input.drag) == null ? void 0 : _input$drag.uid) === _uid) continue;
+            if (this.visiblePlacements.get(_uid) !== placement) return true;
+            visible++;
+          }
+          return visible !== this.visiblePlacements.size;
+        };
+        _proto2.renderGrid = function renderGrid(input) {
           var g = this.graphics;
           g.clear();
-          this.overlay.clear();
-          this.art.begin();
           var area = boardRect(input.layout, input.safeTop);
-          this.layout = layoutFor(area.x, area.y, area.width, area.height, input.level.rows, input.level.cols);
+          this.layout = layoutFor(area.x + 75, area.y + 95, area.width - 150, area.height - 190, input.level.rows, input.level.cols);
           var theme = input.palette;
           var layout = this.layout;
           var cellSize = layout.cellSize;
           var level = input.level;
-          var labelIndex = 0;
-
-          // 棋盘底板：投影 + 渐变 + 描边
-          fillRound(g, _extends({}, area, {
-            y: area.y + 14
-          }), this.visibleHeight, withAlpha(theme.shadow, 0.18), 255, 36);
-          fillRound(g, _extends({}, area, {
-            y: area.y + 8
-          }), this.visibleHeight, withAlpha(theme.shadow, 0.14), 255, 36);
-          fillGradient(g, area, this.visibleHeight, 34, theme.panelTop, theme.panelBottom);
-          strokeRound(g, area, this.visibleHeight, theme.border, 255, 34, 1.5, 0.75);
-
-          // 网格凹槽：让棋盘无论 3×3 还是 9×9 都像一块“嵌进去的棋盘”
+          var width = level.cols * cellSize;
+          var height = level.rows * cellSize;
           var gridRect = {
-            x: layout.originX - 14,
-            y: layout.originY - 14,
-            width: cellSize * level.cols + 28,
-            height: cellSize * level.rows + 28
+            x: layout.originX - 8,
+            y: layout.originY - 8,
+            width: width + 16,
+            height: height + 16
           };
-          fillRound(g, gridRect, this.visibleHeight, mix(theme.board, theme.hole, 0.34), 255, 24);
-          strokeRound(g, gridRect, this.visibleHeight, withAlpha('#000000', 0.22), 255, 24, 2, 1);
+          var radius = cellSize * 0.16;
+          fillRound(g, _extends({}, gridRect, {
+            y: gridRect.y + 7
+          }), this.visibleHeight, theme.hole, 180, radius + 10);
+          fillRound(g, gridRect, this.visibleHeight, theme.cell, 255, radius + 10);
           var mask = level.mask;
           for (var y = 0; y < level.rows; y++) {
             var _mask$y;
@@ -927,36 +1066,40 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
                 height: rect.height - 6
               };
               if (row[x] === '#') {
-                // 洞：深色 + 顶部内阴影
-                fillRound(g, inset, this.visibleHeight, theme.hole, 255, 10);
-                fillRound(g, {
-                  x: inset.x + 4,
-                  y: inset.y + 1,
-                  width: inset.width - 8,
-                  height: 5
-                }, this.visibleHeight, withAlpha('#000000', 0.3), 255, 3);
+                fillRound(g, inset, this.visibleHeight, theme.hole, 255, radius);
+                drawPaw(g, rect.x + cellSize / 2, rect.y + cellSize / 2, this.visibleHeight, cellSize * 0.46, withAlpha(theme.board, 0.48));
               } else {
-                // 可放置格：亮色 + 顶部 1px 高光，低对比也能看出网格
-                fillRound(g, inset, this.visibleHeight, theme.cell, 255, 10);
-                var pos = bottomLeft(inset.x, inset.y, inset.height, this.visibleHeight);
-                g.strokeColor = colorOf(withAlpha('#ffffff', 0.16));
-                g.lineWidth = 1.5;
-                g.moveTo(pos.x + 9, pos.y + inset.height - 1.5);
-                g.lineTo(pos.x + inset.width - 9, pos.y + inset.height - 1.5);
-                g.stroke();
+                fillRound(g, inset, this.visibleHeight, mix(theme.cell, theme.board, 0.23), 255, radius);
+                strokeRound(g, inset, this.visibleHeight, '#fffdef', 245, radius, Math.min(5, cellSize * 0.045), 2.5);
               }
             }
           }
-
-          // 提示：先铺半透明底，描边留到最后一层
-          if (((_input$hint = input.hint) == null ? void 0 : _input$hint.kind) === 'place') {
+        };
+        _proto2.renderGarden = function renderGarden(input) {
+          var layout = this.layout;
+          var width = input.level.cols * layout.cellSize;
+          var height = input.level.rows * layout.cellSize;
+          var centerX = layout.originX + width / 2;
+          var centerY = layout.originY + height / 2;
+          var garden = animalArtFrame('garden');
+          this.garden.begin();
+          if (garden) this.garden.place('garden', centerX, centerY, width + 200, height + 190, 0, garden);
+          this.garden.end();
+        };
+        _proto2.renderHint = function renderHint(input) {
+          var _input$hint2, _input$hint3;
+          this.highlight.clear();
+          this.overlay.clear();
+          var theme = input.palette;
+          var layout = this.layout;
+          if (((_input$hint2 = input.hint) == null ? void 0 : _input$hint2.kind) === 'place') {
             for (var _iterator2 = _createForOfIteratorHelperLoose(input.hint.cells), _step2; !(_step2 = _iterator2()).done;) {
               var _step2$value = _step2.value,
                 cx = _step2$value[0],
                 cy = _step2$value[1];
               this.highlightCell(cellRectOf(layout, input.hint.anchor[0] + cx, input.hint.anchor[1] + cy), theme.accent);
             }
-          } else if (((_input$hint2 = input.hint) == null ? void 0 : _input$hint2.kind) === 'lift') {
+          } else if (((_input$hint3 = input.hint) == null ? void 0 : _input$hint3.kind) === 'lift') {
             var placement = input.placements.get(input.hint.uid);
             var shape = input.shapeOf(input.hint.uid);
             if (placement && shape) {
@@ -971,99 +1114,99 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
             }
           }
 
-          // 已放置动物（先在地板上落一层投影，再交给贴图层）
-          for (var _iterator4 = _createForOfIteratorHelperLoose(input.placements), _step4; !(_step4 = _iterator4()).done;) {
-            var _step4$value = _step4.value,
-              _uid = _step4$value[0],
-              _placement2 = _step4$value[1];
-            var _shape3 = input.shapeOf(_uid);
-            if (_shape3) {
-              var _shape3$rotations$_pl;
-              var _cells2 = (_shape3$rotations$_pl = _shape3.rotations[_placement2.rotation]) != null ? _shape3$rotations$_pl : _shape3.cells;
-              var bbox = bboxOf(_cells2);
-              var anchorPixel = cellToPixel(layout, _placement2.anchor);
-              fillRound(g, {
-                x: anchorPixel.x + 4,
-                y: anchorPixel.y + 8,
-                width: bbox.width * cellSize,
-                height: bbox.height * cellSize
-              }, this.visibleHeight, withAlpha('#000000', 0.2), 255, 16);
-            }
-            labelIndex += this.drawAnimal(_uid, _placement2.anchor, _placement2.rotation, input, labelIndex, 255, false);
-          }
-
-          // 拖拽件 / 吸附预览
-          if (input.drag) {
-            var _shape = input.shapeOf(input.drag.uid);
-            if (_shape) {
-              var _shape$rotations$inpu;
-              var _cells = (_shape$rotations$inpu = _shape.rotations[input.drag.rotation]) != null ? _shape$rotations$inpu : _shape.cells;
-              var dragged = this.dragSpriteRect(input.drag, _cells);
-              if (input.drag.anchor) {
-                var tint = input.drag.valid ? UI_COLORS.valid : UI_COLORS.invalid;
-                for (var _iterator5 = _createForOfIteratorHelperLoose(_cells), _step5; !(_step5 = _iterator5()).done;) {
-                  var _step5$value = _step5.value,
-                    _cx2 = _step5$value[0],
-                    _cy2 = _step5$value[1];
-                  var _rect = cellRectOf(layout, input.drag.anchor[0] + _cx2, input.drag.anchor[1] + _cy2);
-                  fillRound(g, {
-                    x: _rect.x + 2,
-                    y: _rect.y + 2,
-                    width: _rect.width - 4,
-                    height: _rect.height - 4
-                  }, this.visibleHeight, tint, 150, 10);
-                }
-              } else {
-                for (var _iterator6 = _createForOfIteratorHelperLoose(_cells), _step6; !(_step6 = _iterator6()).done;) {
-                  var _step6$value = _step6.value,
-                    _cx3 = _step6$value[0],
-                    _cy3 = _step6$value[1];
-                  var _rect2 = {
-                    x: input.drag.pixel.x + _cx3 * cellSize,
-                    y: input.drag.pixel.y + _cy3 * cellSize,
-                    width: cellSize,
-                    height: cellSize
-                  };
-                  fillRound(g, _rect2, this.visibleHeight, '#888888', 90, 10);
-                }
-              }
-              labelIndex += this.drawAnimal("drag:" + input.drag.uid, [0, 0], input.drag.rotation, input, labelIndex, input.drag.anchor ? 255 : 170, true, dragged);
-            }
-          }
-
           // 提示描边（最上层）
           if (input.hint) {
             if (input.hint.kind === 'place') {
               this.strokeCells(input.hint.cells, input.hint.anchor, theme.accent, 4);
             } else {
               var _placement = input.placements.get(input.hint.uid);
-              var _shape2 = input.shapeOf(input.hint.uid);
-              if (_placement && _shape2) {
-                var _shape2$rotations$_pl;
-                this.strokeCells((_shape2$rotations$_pl = _shape2.rotations[_placement.rotation]) != null ? _shape2$rotations$_pl : _shape2.cells, _placement.anchor, theme.accent, 4);
+              var _shape = input.shapeOf(input.hint.uid);
+              if (_placement && _shape) {
+                var _shape$rotations$_pla;
+                this.strokeCells((_shape$rotations$_pla = _shape.rotations[_placement.rotation]) != null ? _shape$rotations$_pla : _shape.cells, _placement.anchor, theme.accent, 4);
               }
             }
           }
-          this.art.end();
-          this.labels.hideFrom(labelIndex);
         };
-        _proto.signatureOf = function signatureOf(input) {
-          var placements = [];
-          for (var _iterator7 = _createForOfIteratorHelperLoose(input.placements), _step7; !(_step7 = _iterator7()).done;) {
-            var _step7$value = _step7.value,
-              _uid2 = _step7$value[0],
-              placement = _step7$value[1];
-            placements.push(_uid2 + ":" + placement.rotation + ":" + placement.anchor[0] + "," + placement.anchor[1]);
+        _proto2.renderPlaced = function renderPlaced(input) {
+          this.placed.begin();
+          this.visiblePlacements.clear();
+          var g = this.placed.graphics;
+          var theme = input.palette;
+          var layout = this.layout;
+          var labelIndex = 0;
+          // 只遮住实际占格，L 形或 T 形拼块的凹处仍可放置。
+          for (var _iterator4 = _createForOfIteratorHelperLoose(input.placements), _step4; !(_step4 = _iterator4()).done;) {
+            var _input$drag2;
+            var _step4$value = _step4.value,
+              _uid2 = _step4$value[0],
+              placement = _step4$value[1];
+            if (((_input$drag2 = input.drag) == null ? void 0 : _input$drag2.uid) === _uid2) continue;
+            this.visiblePlacements.set(_uid2, placement);
+            var shape = input.shapeOf(_uid2);
+            if (shape) {
+              for (var _iterator5 = _createForOfIteratorHelperLoose((_shape$rotations$plac2 = shape.rotations[placement.rotation]) != null ? _shape$rotations$plac2 : shape.cells), _step5; !(_step5 = _iterator5()).done;) {
+                var _shape$rotations$plac2;
+                var _step5$value = _step5.value,
+                  x = _step5$value[0],
+                  y = _step5$value[1];
+                var rect = cellRectOf(layout, placement.anchor[0] + x, placement.anchor[1] + y);
+                fillRound(g, rect, this.visibleHeight, mix(theme.cell, theme.hole, 0.2), 255, 0);
+              }
+            }
+            labelIndex += this.drawAnimal(_uid2, placement.anchor, placement.rotation, input, labelIndex, 255, false);
           }
-          var drag = input.drag ? input.drag.uid + ":" + input.drag.rotation + ":" + Math.round(input.drag.pixel.x) + "," + Math.round(input.drag.pixel.y) + ":" + (input.drag.anchor ? input.drag.anchor.join(',') : '-') + ":" + (input.drag.valid ? 1 : 0) : '-';
-          var hint = input.hint ? input.hint.kind === 'place' ? "place:" + input.hint.uid + ":" + input.hint.anchor.join(',') + ":" + input.hint.cells.length : "lift:" + input.hint.uid : '-';
-          var p = input.palette;
-          return [input.level.id, input.layout.visibleWidth, input.layout.visibleHeight, input.safeTop, placements.join(';'), drag, hint, p.panelTop, p.panelBottom, p.cell, p.hole, p.accent, p.border, p.shadow].join('|');
+          this.placed.end(labelIndex);
+        };
+        _proto2.renderDrag = function renderDrag(input) {
+          this.dragging.begin();
+          var g = this.dragging.graphics;
+          var layout = this.layout;
+          var cellSize = layout.cellSize;
+          var labelIndex = 0;
+          if (input.drag) {
+            var shape = input.shapeOf(input.drag.uid);
+            if (shape) {
+              var _shape$rotations$inpu;
+              var cells = (_shape$rotations$inpu = shape.rotations[input.drag.rotation]) != null ? _shape$rotations$inpu : shape.cells;
+              var dragged = this.dragSpriteRect(input.drag, cells);
+              if (input.drag.anchor) {
+                var tint = input.drag.valid ? UI_COLORS.valid : UI_COLORS.invalid;
+                for (var _iterator6 = _createForOfIteratorHelperLoose(cells), _step6; !(_step6 = _iterator6()).done;) {
+                  var _step6$value = _step6.value,
+                    cx = _step6$value[0],
+                    cy = _step6$value[1];
+                  var rect = cellRectOf(layout, input.drag.anchor[0] + cx, input.drag.anchor[1] + cy);
+                  fillRound(g, {
+                    x: rect.x + 2,
+                    y: rect.y + 2,
+                    width: rect.width - 4,
+                    height: rect.height - 4
+                  }, this.visibleHeight, tint, 150, 10);
+                }
+              } else {
+                for (var _iterator7 = _createForOfIteratorHelperLoose(cells), _step7; !(_step7 = _iterator7()).done;) {
+                  var _step7$value = _step7.value,
+                    _cx2 = _step7$value[0],
+                    _cy2 = _step7$value[1];
+                  var _rect = {
+                    x: input.drag.pixel.x + _cx2 * cellSize,
+                    y: input.drag.pixel.y + _cy2 * cellSize,
+                    width: cellSize,
+                    height: cellSize
+                  };
+                  fillRound(g, _rect, this.visibleHeight, '#888888', 90, 10);
+                }
+              }
+              labelIndex += this.drawAnimal("drag:" + input.drag.uid, [0, 0], input.drag.rotation, input, labelIndex, input.drag.anchor ? 255 : 170, true, dragged);
+            }
+          }
+          this.dragging.end(labelIndex);
         }
 
         /** 高亮一个格：外扩柔光 + 内层亮底。 */;
-        _proto.highlightCell = function highlightCell(rect, color) {
-          fillRound(this.graphics, {
+        _proto2.highlightCell = function highlightCell(rect, color) {
+          fillRound(this.highlight, {
             x: rect.x + 1,
             y: rect.y + 1,
             width: rect.width - 2,
@@ -1075,8 +1218,9 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
          * 画一只动物。返回占用的 Label 数（美术动物为 0）。
          * `rectOverride` 仅拖拽时使用：包围盒左上角跟随手指，不吸附到网格。
          */;
-        _proto.drawAnimal = function drawAnimal(uid, anchor, rotation, input, labelIndex, alpha, isDrag, rectOverride) {
+        _proto2.drawAnimal = function drawAnimal(uid, anchor, rotation, input, labelIndex, alpha, isDrag, rectOverride) {
           var _shape$rotations$rota;
+          var layer = isDrag ? this.dragging : this.placed;
           var rawUid = isDrag ? uid.replace(/^drag:/, '') : uid;
           var animalId = input.animalIdOf(rawUid);
           var shape = input.shapeOf(rawUid);
@@ -1093,7 +1237,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           var meta = artMetaOf(animalId);
           var frame = meta ? animalArtFrame(animalId) : null;
           if (meta && frame) {
-            this.art.place(uid, rect.x + rect.width / 2, rect.y + rect.height / 2, meta.cols * layout.cellSize, meta.rows * layout.cellSize, rotation, frame, alpha);
+            layer.art.place(uid, rect.x + rect.width / 2, rect.y + rect.height / 2, meta.cols * layout.cellSize, meta.rows * layout.cellSize, rotation, frame, alpha, !isDrag);
             return 0;
           }
           // 回退：色块 + 每格一个 emoji
@@ -1108,20 +1252,23 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
               cell.x = rect.x + cx * layout.cellSize;
               cell.y = rect.y + cy * layout.cellSize;
             }
-            this.fillRound(cell, base, alpha, 8);
-            this.placeEmoji(labelIndex + used, {
+            fillRound(layer.graphics, cell, this.visibleHeight, base, alpha, 8);
+            layer.labels.place(labelIndex + used, {
               x: cell.x + cell.width * 0.1,
               y: cell.y + cell.height * 0.1,
               width: cell.width * 0.8,
               height: cell.height * 0.8
-            }, animalId);
+            }, emojiOf(animalId), {
+              fontSize: Math.max(16, Math.round(cell.height * 0.64)),
+              visibleHeight: this.visibleHeight
+            });
             used += 1;
           }
           return used;
         }
 
         /** 拖拽件的包围盒（左上角 = drag.pixel，尺寸 = 当前朝向包围盒）。 */;
-        _proto.dragSpriteRect = function dragSpriteRect(drag, cells) {
+        _proto2.dragSpriteRect = function dragSpriteRect(drag, cells) {
           var bbox = bboxOf(cells);
           return {
             x: drag.pixel.x,
@@ -1130,7 +1277,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
             height: bbox.height * this.layout.cellSize
           };
         };
-        _proto.strokeCells = function strokeCells(cells, anchor, color, width) {
+        _proto2.strokeCells = function strokeCells(cells, anchor, color, width) {
           var g = this.overlay;
           g.strokeColor = colorOf(color);
           g.lineWidth = width;
@@ -1143,15 +1290,6 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
             g.roundRect(pos.x + 3, pos.y + 3, rect.width - 6, rect.height - 6, 10);
           }
           g.stroke();
-        };
-        _proto.placeEmoji = function placeEmoji(index, rect, animalId) {
-          this.labels.place(index, rect, emojiOf(animalId), {
-            fontSize: Math.max(16, Math.round(rect.height * 0.8)),
-            visibleHeight: this.visibleHeight
-          });
-        };
-        _proto.fillRound = function fillRound$1(rect, hex, alpha, radius) {
-          fillRound(this.graphics, rect, this.visibleHeight, hex, alpha, radius);
         };
         _createClass(BoardView, [{
           key: "boardLayout",
@@ -1194,7 +1332,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
       // TODO(doc-gap): 文档把 cfg/levels 放在 assets/resources 并由运行时读取；
       // MVP 改为构建期打包成 TS 模块，换取 Node 可测与同步加载。
       var GENERATOR_VERSION = exports('GENERATOR_VERSION', "gen-1.0.0");
-      var DATA_VERSION = exports('DATA_VERSION', "1796833357888");
+      var DATA_VERSION = exports('DATA_VERSION', "1797525876514");
       var SHAPES = exports('SHAPES', [{
         "id": "S1",
         "cellCount": 1,
@@ -1343,12 +1481,12 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "bgmId": "bgm_forest",
         "variantRule": "base",
         "palette": {
-          "bg": "#2f6d4f",
-          "board": "#3c8a63",
-          "cell": "#4fa377",
-          "hole": "#1e4536",
-          "text": "#f7f3e3",
-          "accent": "#ffd166"
+          "bg": "#c4dfbf",
+          "board": "#fff9e7",
+          "cell": "#a0c39c",
+          "hole": "#719975",
+          "text": "#564335",
+          "accent": "#ff987e"
         }
       }, {
         "id": "SK2",
@@ -1450,6 +1588,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "home.staminaRecover": "体力 {time} 后恢复 +1",
         "hud.stamina": "体力",
         "hud.leaves": "叶片",
+        "tray.guide": "轻点旋转  ·  拖到空格里",
         "hud.undo": "撤销",
         "hud.hint": "提示",
         "hud.pause": "暂停",
@@ -1501,6 +1640,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "toast.undoQuotaEmpty": "撤销次数用尽，看广告可 +3",
         "toast.hintQuotaEmpty": "提示次数用尽，看广告可 +1",
         "toast.stillUnplaced": "还有 {n} 只动物没放",
+        "toast.saveReadOnly": "读档失败，本次进度不会保存，请重启",
         "toast.saveFailed": "进度保存失败，可重试",
         "toast.hintNoSolution": "这关数据异常（无解）",
         "error.outOfBounds": "放不进网格",
@@ -3713,7 +3853,7 @@ System.register("chunks:///_virtual/constants.ts", ['cc'], function (exports) {
       var DESIGN_WIDTH = exports('DESIGN_WIDTH', 750);
       var DESIGN_HEIGHT = exports('DESIGN_HEIGHT', 1334);
       var MIN_CELL_PX = exports('MIN_CELL_PX', 32);
-      var MAX_CELL_PX = exports('MAX_CELL_PX', 96);
+      var MAX_CELL_PX = exports('MAX_CELL_PX', 180);
       var BOARD_AREA_W = exports('BOARD_AREA_W', 690);
       var BOARD_AREA_H = exports('BOARD_AREA_H', 810);
       var TRAY_SLOTS_PER_ROW = exports('TRAY_SLOTS_PER_ROW', 8);
@@ -3898,8 +4038,109 @@ System.register("chunks:///_virtual/economy.ts", ['cc', './stars.ts'], function 
   };
 });
 
-System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './config.ts', './bundled.generated.ts', './gameState.ts', './index.ts', './layout.ts', './BoardView.ts', './animalArt.ts', './TrayView.ts', './HudView.ts', './ScreenView.ts', './LevelEditorView.ts', './inputController.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
-  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, view, Node, UITransform, Component, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SHAPES, ANIMALS, LEVELS, SKINS, ADS, ECONOMY, GameState, createPlatform, DEV_ENV, layoutFor, boardRect, trayRect, BoardView, setEmojiResolver, loadAnimalArt, TrayView, HudView, ScreenView, LevelEditorView, InputController, newLayer, addGraphics, fillGradient, colorOf, themeFromPalette, darken, lighten, withAlpha;
+System.register("chunks:///_virtual/GalleryScreen.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './BoardView.ts'], function (exports) {
+  var _extends, cclegacy, resultRect, emojiOf;
+  return {
+    setters: [function (module) {
+      _extends = module.extends;
+    }, function (module) {
+      cclegacy = module.cclegacy;
+    }, function (module) {
+      resultRect = module.resultRect;
+    }, function (module) {
+      emojiOf = module.emojiOf;
+    }],
+    execute: function () {
+      exports('renderGallery', renderGallery);
+      cclegacy._RF.push({}, "c1ff10F0DhCA5lh08uO2IMf", "GalleryScreen", undefined);
+      function renderGallery(ui, data) {
+        var rows = Math.max(1, Math.ceil(data.animals.length / 4));
+        var panel = _extends({}, resultRect(data.layout), {
+          y: 200,
+          height: 152 + rows * 134 + 110
+        });
+        ui.panel(panel, data);
+        ui.labels.place(0, {
+          x: panel.x,
+          y: panel.y + 26,
+          width: panel.width,
+          height: 64
+        }, data.textOf('gallery.title'), {
+          fontSize: 44,
+          color: data.palette.text,
+          shadow: data.palette.isDark,
+          visibleHeight: ui.visibleHeight
+        });
+        ui.labels.place(1, {
+          x: panel.x,
+          y: panel.y + 92,
+          width: panel.width,
+          height: 40
+        }, data.textOf('gallery.progress', {
+          done: data.collected.length,
+          total: data.animals.length
+        }), {
+          fontSize: 24,
+          color: data.palette.muted,
+          visibleHeight: ui.visibleHeight
+        });
+        var cols = 4;
+        var cellW = (panel.width - 60) / cols;
+        var cellH = 126;
+        data.animals.forEach(function (animal, i) {
+          var collected = data.collected.includes(animal.id);
+          var row = Math.floor(i / cols);
+          var col = i % cols;
+          var rect = {
+            x: panel.x + 30 + col * cellW + 5,
+            y: panel.y + 152 + row * (cellH + 8),
+            width: cellW - 10,
+            height: cellH
+          };
+          ui.well(rect, data, 20);
+          var artRect = {
+            x: rect.x,
+            y: rect.y + 8,
+            width: rect.width,
+            height: 68
+          };
+          if (!(collected && ui.drawAnimalArt(artRect, animal.id))) {
+            var emoji = collected ? emojiOf(animal.id) : '❔';
+            ui.labels.place(2 + i * 2, {
+              x: rect.x,
+              y: rect.y + 12,
+              width: rect.width,
+              height: 62
+            }, emoji, {
+              fontSize: 44,
+              visibleHeight: ui.visibleHeight
+            });
+          }
+          ui.labels.place(3 + i * 2, {
+            x: rect.x,
+            y: rect.y + 82,
+            width: rect.width,
+            height: 38
+          }, collected ? animal.name : data.textOf('levelSelect.locked'), {
+            fontSize: 22,
+            color: collected ? data.palette.text : data.palette.muted,
+            visibleHeight: ui.visibleHeight
+          });
+        });
+        ui.button({
+          x: panel.x + 30,
+          y: panel.y + panel.height - 96,
+          width: panel.width - 60,
+          height: 80
+        }, data.textOf('common.close'), ui.callbacks.onClose, data, 'ghost', 28);
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './config.ts', './bundled.generated.ts', './gameState.ts', './index.ts', './boardMath.ts', './viewport.ts', './layout.ts', './BoardView.ts', './animalArt.ts', './TrayView.ts', './HudView.ts', './ScreenView.ts', './LevelEditorView.ts', './inputController.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
+  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, Node, UITransform, view, Component, profiler, resources, JsonAsset, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SKINS, SHAPES, ANIMALS, LEVELS, ADS, ECONOMY, GameState, configuredSlotsOf, createPlatform, DEV_ENV, wechatEnv, bboxOf, fitViewport, toDesignPoint, boardRect, trayRect, layoutFor, BoardView, setEmojiResolver, releaseAnimalArt, loadAnimalArt, TrayView, HudView, ScreenView, LevelEditorView, InputController, newLayer, addGraphics, fillGradient, colorOf, drawPaw, themeFromPalette, darken, lighten, withAlpha;
   return {
     setters: [function (module) {
       _inheritsLoose = module.inheritsLoose;
@@ -3909,10 +4150,13 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
     }, function (module) {
       cclegacy = module.cclegacy;
       _decorator = module._decorator;
-      view = module.view;
       Node = module.Node;
       UITransform = module.UITransform;
+      view = module.view;
       Component = module.Component;
+      profiler = module.profiler;
+      resources = module.resources;
+      JsonAsset = module.JsonAsset;
     }, function (module) {
       DESIGN_WIDTH = module.DESIGN_WIDTH;
       DESIGN_HEIGHT = module.DESIGN_HEIGHT;
@@ -3922,25 +4166,33 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
       t = module.t;
       ANIMAL_BY_ID = module.ANIMAL_BY_ID;
     }, function (module) {
+      SKINS = module.SKINS;
       SHAPES = module.SHAPES;
       ANIMALS = module.ANIMALS;
       LEVELS = module.LEVELS;
-      SKINS = module.SKINS;
       ADS = module.ADS;
       ECONOMY = module.ECONOMY;
     }, function (module) {
       GameState = module.GameState;
     }, function (module) {
+      configuredSlotsOf = module.configuredSlotsOf;
       createPlatform = module.createPlatform;
       DEV_ENV = module.DEV_ENV;
+      wechatEnv = module.wechatEnv;
     }, function (module) {
-      layoutFor = module.layoutFor;
+      bboxOf = module.bboxOf;
+    }, function (module) {
+      fitViewport = module.fitViewport;
+      toDesignPoint = module.toDesignPoint;
+    }, function (module) {
       boardRect = module.boardRect;
       trayRect = module.trayRect;
+      layoutFor = module.layoutFor;
     }, function (module) {
       BoardView = module.BoardView;
       setEmojiResolver = module.setEmojiResolver;
     }, function (module) {
+      releaseAnimalArt = module.releaseAnimalArt;
       loadAnimalArt = module.loadAnimalArt;
     }, function (module) {
       TrayView = module.TrayView;
@@ -3958,6 +4210,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
     }, function (module) {
       fillGradient = module.fillGradient;
       colorOf = module.colorOf;
+      drawPaw = module.drawPaw;
     }, function (module) {
       themeFromPalette = module.themeFromPalette;
       darken = module.darken;
@@ -3968,6 +4221,12 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
       var _dec, _class;
       cclegacy._RF.push({}, "ec35cH/JP9JmrwD8uNOal/s", "GameEntry", undefined);
       var ccclass = _decorator.ccclass;
+      var HIDDEN_STAMINA_AD = {
+        visible: false,
+        enabled: false,
+        label: '',
+        hint: ''
+      };
 
       /**
        * 平台选择（§11.4）：微信小游戏运行时自动切到 'wechat'，其余环境（编辑器预览 / 浏览器）走 mock。
@@ -3983,7 +4242,15 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           return 'mock';
         }
       }
-      var PLATFORM_NAME = detectPlatformName();
+      function loadPlatformEnv(name) {
+        if (name === 'mock') return Promise.resolve(DEV_ENV);
+        return new Promise(function (resolve) {
+          resources.load('env.prod', JsonAsset, function (err, asset) {
+            if (err) console.warn('[platform] 微信广告配置加载失败，已关闭广告入口', err);
+            resolve(wechatEnv(err ? undefined : asset == null ? void 0 : asset.json));
+          });
+        });
+      }
       var GameEntry = exports('GameEntry', (_dec = ccclass('GameEntry'), _dec(_class = /*#__PURE__*/function (_Component) {
         _inheritsLoose(GameEntry, _Component);
         function GameEntry() {
@@ -3995,12 +4262,13 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           _this.platform = void 0;
           _this.gs = void 0;
           _this.layout = layoutFor(DESIGN_WIDTH, DESIGN_HEIGHT);
-          /** 设计分辨率 → 实际可见区域的等比缩放（不依赖项目设置，960×640 也能玩）。 */
-          _this.scale = 1;
-          _this.viewWidth = DESIGN_WIDTH;
-          _this.viewHeight = DESIGN_HEIGHT;
+          _this.viewport = fitViewport({
+            width: DESIGN_WIDTH,
+            height: DESIGN_HEIGHT
+          });
           _this.root = void 0;
           _this.bg = void 0;
+          _this.playLayer = void 0;
           _this.board = void 0;
           _this.tray = void 0;
           _this.hud = void 0;
@@ -4009,7 +4277,6 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           _this.input = void 0;
           _this.elapsedMs = 0;
           _this.pressedHit = null;
-          _this.draggingLifted = false;
           _this.hint = null;
           _this.hintUntil = 0;
           _this.toast = null;
@@ -4020,7 +4287,12 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           _this.seenResult = false;
           _this.trayPage = 0;
           _this.booted = false;
+          _this.disposed = false;
           _this.bgSignature = '';
+          _this.cachedTheme = void 0;
+          _this.renderedScreen = null;
+          _this.dirty = true;
+          _this.dragMoved = false;
           /** Home 上的体力/广告倒计时每秒刷新一次的节流点。 */
           _this.homeTickAt = 0;
           return _this;
@@ -4028,36 +4300,25 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
         var _proto = GameEntry.prototype;
         _proto.onLoad = function onLoad() {
           var _this2 = this;
-          var size = view.getVisibleSize();
-          this.viewWidth = size.width;
-          this.viewHeight = size.height;
-          this.scale = Math.min(size.width / DESIGN_WIDTH, size.height / DESIGN_HEIGHT) || 1;
-          // 逻辑布局恒定按 750×1334 设计稿算，再整体缩放到可见区域并居中
-          this.layout = layoutFor(DESIGN_WIDTH, DESIGN_HEIGHT);
           this.root = new Node('GameRoot');
           var transform = this.root.addComponent(UITransform);
           transform.setAnchorPoint(0, 0);
           transform.setContentSize(DESIGN_WIDTH, DESIGN_HEIGHT);
           this.node.addChild(this.root);
-          this.root.setScale(this.scale, this.scale, 1);
-          this.root.setPosition(-(DESIGN_WIDTH * this.scale) / 2, -(DESIGN_HEIGHT * this.scale) / 2);
+          this.fitRoot();
           var bgLayer = newLayer('BgLayer', this.root, DESIGN_WIDTH, DESIGN_HEIGHT);
           this.bg = addGraphics(bgLayer);
-          this.board = new BoardView(this.root, DESIGN_WIDTH, DESIGN_HEIGHT);
-          this.tray = new TrayView(this.root, DESIGN_WIDTH, DESIGN_HEIGHT);
-          this.hud = new HudView(this.root, DESIGN_WIDTH, DESIGN_HEIGHT);
+          this.playLayer = newLayer('PlayLayer', this.root, DESIGN_WIDTH, DESIGN_HEIGHT);
+          this.tray = new TrayView(this.playLayer, DESIGN_WIDTH, DESIGN_HEIGHT);
+          this.board = new BoardView(this.playLayer, DESIGN_WIDTH, DESIGN_HEIGHT);
+          this.hud = new HudView(this.playLayer, DESIGN_WIDTH, DESIGN_HEIGHT);
           this.input = new InputController({
             boardLayout: function boardLayout() {
               return _this2.board.boardLayout;
             },
             canPlace: function canPlace(uid, rotation, anchor) {
-              var _this2$gs;
-              var session = (_this2$gs = _this2.gs) == null ? void 0 : _this2$gs.session;
-              if (!session) return false;
-              var shape = session.shapeOf(uid);
-              if (!shape) return false;
-              // 预览判定复用 core 的 canPlace（通过 Session 暴露的棋盘状态）
-              return canPlacePreview(session, uid, rotation, anchor);
+              var _this2$gs$session$can, _this2$gs;
+              return (_this2$gs$session$can = (_this2$gs = _this2.gs) == null || (_this2$gs = _this2$gs.session) == null ? void 0 : _this2$gs.canDrop(uid, rotation, anchor)) != null ? _this2$gs$session$can : false;
             },
             isInsideBoard: function isInsideBoard(point) {
               return _this2.insideBoard(point);
@@ -4075,7 +4336,8 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
               return _this2.gs.goLevelSelect();
             },
             onOpenGallery: function onOpenGallery() {
-              return _this2.gs.openGallery();
+              _this2.gs.openGallery();
+              void _this2.refreshArt(_this2.gs.save.unlocked.gallery);
             },
             onOpenSkins: function onOpenSkins() {
               return _this2.gs.openSkins();
@@ -4119,17 +4381,21 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             },
             onEquipSkin: function onEquipSkin(skinId) {
               _this2.gs.equipSkin(skinId);
+              _this2.dirty = true;
             },
             onToggleMusic: function onToggleMusic() {
               _this2.gs.save.settings.music = !_this2.gs.save.settings.music;
+              _this2.dirty = true;
               _this2.gs.persist();
             },
             onToggleSfx: function onToggleSfx() {
               _this2.gs.save.settings.sfx = !_this2.gs.save.settings.sfx;
+              _this2.dirty = true;
               _this2.gs.persist();
             },
             onToggleHaptics: function onToggleHaptics() {
               _this2.gs.save.settings.haptics = !_this2.gs.save.settings.haptics;
+              _this2.dirty = true;
               _this2.gs.persist();
             },
             onResetProgress: function onResetProgress() {
@@ -4153,6 +4419,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
         _proto.initialize = /*#__PURE__*/function () {
           var _initialize = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee() {
             var _this3 = this;
+            var name, env, first;
             return _regeneratorRuntime().wrap(function _callee$(_context) {
               while (1) switch (_context.prev = _context.next) {
                 case 0:
@@ -4161,80 +4428,194 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                     return (_ANIMAL_BY_ID$get$emo = (_ANIMAL_BY_ID$get = ANIMAL_BY_ID.get(animalId)) == null ? void 0 : _ANIMAL_BY_ID$get.emoji) != null ? _ANIMAL_BY_ID$get$emo : '🐾';
                   });
                   // 美术是可选增强：加载失败自动回退 emoji，不影响开局
-                  _context.next = 3;
-                  return loadAnimalArt();
-                case 3:
+                  // 首页入口和选关角标固定使用这四只动物，不依赖玩家当前关卡。
+                  void this.refreshArt(['friends', 'garden', 'A01', 'A02', 'A03', 'A08']);
+                  name = detectPlatformName();
+                  _context.next = 5;
+                  return loadPlatformEnv(name);
+                case 5:
+                  env = _context.sent;
+                  if (!this.disposed) {
+                    _context.next = 8;
+                    break;
+                  }
+                  return _context.abrupt("return");
+                case 8:
                   this.platform = createPlatform({
-                    env: DEV_ENV,
-                    name: PLATFORM_NAME
+                    env: env,
+                    name: name
                   });
                   this.platform.onLifecycle({
                     onHide: function onHide() {
                       var _this3$gs;
-                      return (_this3$gs = _this3.gs) == null ? void 0 : _this3$gs.onHide();
+                      if (_this3.booted) _this3.onTouchCancel();
+                      (_this3$gs = _this3.gs) == null || _this3$gs.onHide();
                     },
                     onShow: function onShow() {
                       var _this3$gs2;
-                      return (_this3$gs2 = _this3.gs) == null ? void 0 : _this3$gs2.onShow();
+                      (_this3$gs2 = _this3.gs) == null || _this3$gs2.onShow();
+                      _this3.dirty = true;
                     }
                   });
-                  _context.prev = 5;
-                  _context.next = 8;
-                  return this.platform.init();
-                case 8:
-                  _context.next = 12;
-                  break;
-                case 10:
                   _context.prev = 10;
-                  _context.t0 = _context["catch"](5);
-                case 12:
+                  _context.next = 13;
+                  return this.platform.init();
+                case 13:
+                  _context.next = 17;
+                  break;
+                case 15:
+                  _context.prev = 15;
+                  _context.t0 = _context["catch"](10);
+                case 17:
+                  if (!this.disposed) {
+                    _context.next = 19;
+                    break;
+                  }
+                  return _context.abrupt("return");
+                case 19:
+                  this.fitRoot();
                   this.gs = new GameState({
                     platform: this.platform,
                     adsConfig: ADS,
                     economy: ECONOMY,
-                    configuredSlots: new Set(['AD01', 'AD02', 'AD03', 'AD04', 'AD05'])
+                    configuredSlots: configuredSlotsOf(env)
                   });
-                  _context.next = 15;
+                  _context.next = 23;
                   return this.gs.boot();
-                case 15:
+                case 23:
+                  // 调试构建的帧率面板会挡住底部拼块。
+                  profiler == null || profiler.hideStats();
+                  if (!this.disposed) {
+                    _context.next = 26;
+                    break;
+                  }
+                  return _context.abrupt("return");
+                case 26:
                   this.booted = true;
-                case 16:
+                  first = this.gs.firstUnclearedLevel();
+                  if (first) void this.refreshArt(this.levelArt(first));
+                  if (this.gs.saveReadOnly) this.showToast(t('toast.saveReadOnly'));
+                case 30:
                 case "end":
                   return _context.stop();
               }
-            }, _callee, this, [[5, 10]]);
+            }, _callee, this, [[10, 15]]);
           }));
           function initialize() {
             return _initialize.apply(this, arguments);
           }
           return initialize;
         }();
+        _proto.levelArt = function levelArt(levelId) {
+          var _this$gs$levelOf$anim, _this$gs$levelOf;
+          return (_this$gs$levelOf$anim = (_this$gs$levelOf = this.gs.levelOf(levelId)) == null ? void 0 : _this$gs$levelOf.animals.map(function (animal) {
+            return animal.animalId;
+          })) != null ? _this$gs$levelOf$anim : [];
+        };
+        _proto.refreshArt = /*#__PURE__*/function () {
+          var _refreshArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2(ids) {
+            return _regeneratorRuntime().wrap(function _callee2$(_context2) {
+              while (1) switch (_context2.prev = _context2.next) {
+                case 0:
+                  _context2.next = 2;
+                  return loadAnimalArt(ids);
+                case 2:
+                  _context2.t0 = !_context2.sent;
+                  if (_context2.t0) {
+                    _context2.next = 5;
+                    break;
+                  }
+                  _context2.t0 = this.disposed;
+                case 5:
+                  if (!_context2.t0) {
+                    _context2.next = 7;
+                    break;
+                  }
+                  return _context2.abrupt("return");
+                case 7:
+                  this.board.invalidateArt();
+                  this.tray.invalidateArt();
+                  this.screens.invalidateArt();
+                  this.dirty = true;
+                case 11:
+                case "end":
+                  return _context2.stop();
+              }
+            }, _callee2, this);
+          }));
+          function refreshArt(_x) {
+            return _refreshArt.apply(this, arguments);
+          }
+          return refreshArt;
+        }();
+        _proto.prepareLevelArt = /*#__PURE__*/function () {
+          var _prepareLevelArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee3(levelId) {
+            var next;
+            return _regeneratorRuntime().wrap(function _callee3$(_context3) {
+              while (1) switch (_context3.prev = _context3.next) {
+                case 0:
+                  _context3.next = 2;
+                  return this.refreshArt(this.levelArt(levelId));
+                case 2:
+                  if (!(this.disposed || this.gs.currentLevelId !== levelId)) {
+                    _context3.next = 4;
+                    break;
+                  }
+                  return _context3.abrupt("return");
+                case 4:
+                  next = this.gs.nextLevelIdOf(levelId);
+                  if (!next) {
+                    _context3.next = 8;
+                    break;
+                  }
+                  _context3.next = 8;
+                  return loadAnimalArt(this.levelArt(next));
+                case 8:
+                case "end":
+                  return _context3.stop();
+              }
+            }, _callee3, this);
+          }));
+          function prepareLevelArt(_x2) {
+            return _prepareLevelArt.apply(this, arguments);
+          }
+          return prepareLevelArt;
+        }();
         _proto.update = function update(dt) {
           if (!this.booted) return;
           this.elapsedMs += dt * 1000;
           // 首页停在原地时也要走体力读条与日切：否则"0 体力 + 广告额度已满"会一直停着，
           // 玩家看不到 30 分钟的恢复倒计时，也看不到跨零点后广告次数的恢复。
-          if (this.gs.screen === 'Home' && this.elapsedMs - this.homeTickAt >= 1000) {
+          var current = this.gs.screen;
+          if ((current === 'Home' || current === 'Result' || current === 'SkinShop') && this.elapsedMs - this.homeTickAt >= 1000) {
             this.homeTickAt = this.elapsedMs;
-            this.gs.refreshSave();
+            if (current === 'Home') this.gs.refreshSave();
+            this.dirty = true;
           }
-          if (this.pressedHit && this.input.snapshot.phase === 'pressed') this.input.longPress(this.elapsedMs);
-          if (this.hint && this.elapsedMs > this.hintUntil) this.hint = null;
-          if (this.toast && this.elapsedMs > this.toastUntil) this.toast = null;
+          if (this.pressedHit) this.input.longPress(this.elapsedMs);
+          if (this.hint && this.elapsedMs > this.hintUntil) {
+            this.hint = null;
+            this.dirty = true;
+          }
+          if (this.toast && this.elapsedMs > this.toastUntil) {
+            this.toast = null;
+            this.dirty = true;
+          }
           if (this.gs.result && !this.seenResult) {
             this.seenResult = true;
             this.resultShownAt = this.elapsedMs;
           }
           if (!this.gs.result) this.seenResult = false;
-          var snapshot = this.input.snapshot;
-          if (snapshot.phase === 'dragging' && !this.draggingLifted) {
-            if (snapshot.source === 'board' && snapshot.uid) {
-              this.gs.lift(snapshot.uid);
-            }
-            this.draggingLifted = true;
-          }
           this.screens.tick(dt);
-          this.renderFrame();
+          this.board.tick();
+          this.tray.tick();
+          var screen = this.displayScreen();
+          if (screen !== this.renderedScreen) this.dirty = true;
+          if (!this.dirty && !this.dragMoved) return;
+          this.renderFrame(screen, !this.dirty);
+          this.renderedScreen = screen;
+          this.dirty = false;
+          this.dragMoved = false;
         }
 
         // ---------------------------------------------------------------- 渲染
@@ -4249,24 +4630,25 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           return this.gs.screen;
         };
         _proto.palette = function palette() {
-          var _skin$palette;
-          var skin = this.gs.currentSkin();
-          return themeFromPalette((_skin$palette = skin == null ? void 0 : skin.palette) != null ? _skin$palette : {
-            bg: '#2f6d4f',
-            board: '#3c8a63',
-            cell: '#4fa377',
-            hole: '#1e4536',
-            text: '#f7f3e3',
-            accent: '#ffd166'
-          });
+          var _this$cachedTheme;
+          var skinId = this.gs.save.equipped.skinId;
+          if (((_this$cachedTheme = this.cachedTheme) == null ? void 0 : _this$cachedTheme.skinId) !== skinId) {
+            var _this$gs$currentSkin;
+            var skin = (_this$gs$currentSkin = this.gs.currentSkin()) != null ? _this$gs$currentSkin : SKINS[0];
+            this.cachedTheme = {
+              skinId: skinId,
+              palette: themeFromPalette(skin.palette)
+            };
+          }
+          return this.cachedTheme.palette;
         };
-        _proto.renderFrame = function renderFrame() {
+        _proto.renderFrame = function renderFrame(screen, boardOnly) {
           var _this4 = this;
-          var screen = this.displayScreen();
           var palette = this.palette();
           var session = this.gs.session;
-          this.renderBackground(palette);
-          if (session && screen !== 'Home' && screen !== 'LevelSelect') {
+          if (!boardOnly) this.renderBackground(palette);
+          this.playLayer.active = !!session && (screen === 'Playing' || screen === 'Paused' || screen === 'Result');
+          if (session && this.playLayer.active) {
             var snapshot = this.input.snapshot;
             var drag = snapshot.phase === 'dragging' && snapshot.uid ? {
               uid: snapshot.uid,
@@ -4290,6 +4672,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
               layout: this.layout,
               safeTop: 0
             });
+            if (boardOnly) return;
             this.tray.render({
               level: session.level,
               placements: session.getPlacements(),
@@ -4304,6 +4687,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
               },
               palette: palette,
               layout: this.layout,
+              draggingUid: drag == null ? void 0 : drag.uid,
               page: this.trayPage
             });
             this.hud.render({
@@ -4348,36 +4732,39 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
 
         /**
          * 背景只画一次（配色/尺寸不变就跳过）：
-         * 竖向渐变 + 两团柔光 + 星点，成本几乎为零，但整屏不再是“一块纯色”。
+         * 浅格纹和交错的爪印。
          */;
         _proto.renderBackground = function renderBackground(palette) {
-          var width = this.layout.visibleWidth;
-          var height = this.layout.visibleHeight;
-          var signature = [palette.bg, palette.accent, palette.panelTop, width, height].join('|');
+          // 交互留在安全区，背景延伸到整个屏幕。
+          var size = view.getVisibleSize();
+          var _this$viewport = this.viewport,
+            left = _this$viewport.left,
+            bottom = _this$viewport.bottom,
+            scale = _this$viewport.scale;
+          var x0 = -left / scale;
+          var y0 = -bottom / scale;
+          var width = size.width / scale;
+          var height = size.height / scale;
+          var signature = [palette.bg, palette.accent, palette.panelTop, x0, y0, width, height].join('|');
           if (signature === this.bgSignature) return;
           this.bgSignature = signature;
           var g = this.bg;
           g.clear();
           fillGradient(g, {
-            x: 0,
+            x: x0,
             y: 0,
             width: width,
             height: height
-          }, height, 0, lighten(palette.bg, palette.isDark ? 0.08 : 0.04), darken(palette.bg, palette.isDark ? 0.26 : 0.1));
-          // 固定种子的星点，换肤不闪烁
-          var seed = 20261209;
-          var rand = function rand() {
-            seed = seed * 1664525 + 1013904223 >>> 0;
-            return seed / 4294967296;
-          };
-          g.fillColor = colorOf(withAlpha('#ffffff', 0.05), 255);
-          for (var i = 0; i < 28; i++) {
-            var x = rand() * width;
-            var y = rand() * height;
-            var r = 1.5 + rand() * 4;
-            g.circle(x, y, r);
-          }
+          }, y0 + height, 0, lighten(palette.bg, palette.isDark ? 0.08 : 0.04), darken(palette.bg, palette.isDark ? 0.26 : 0.1));
+          // 野餐布格纹
+          g.fillColor = colorOf('#fffef0', 29);
+          for (var x = x0; x < x0 + width; x += 88) g.rect(x, y0, 44, height);
+          for (var y = y0; y < y0 + height; y += 88) g.rect(x0, y, width, 44);
           g.fill();
+          for (var row = 0; row < 8; row++) {
+            var _x3 = row % 2 ? 46 : DESIGN_WIDTH - 46;
+            drawPaw(g, _x3, 90 + row * 166, DESIGN_HEIGHT, 46, withAlpha('#ffffef', 0.45));
+          }
         };
         _proto.buildScreenData = function buildScreenData(screen, palette) {
           var _gs$result;
@@ -4399,9 +4786,9 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
               return gs.starsOf(levelId);
             },
             result: gs.result,
-            staminaAd: this.staminaAdRow(),
+            staminaAd: screen === 'Home' ? this.staminaAdRow() : HIDDEN_STAMINA_AD,
             canDoubleAd: ((_gs$result = gs.result) == null ? void 0 : _gs$result.canDoubleAd) === true && gs.canShowAd('AD02').ok,
-            animals: Array.from(ANIMAL_BY_ID.values()),
+            animals: ANIMALS,
             collected: gs.save.unlocked.gallery,
             skins: SKINS,
             equippedSkinId: gs.save.equipped.skinId,
@@ -4435,16 +4822,19 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
         // ---------------------------------------------------------------- 输入
         ;
 
+        _proto.fitRoot = function fitRoot() {
+          var _this$platform;
+          var size = view.getVisibleSize();
+          this.viewport = fitViewport(size, (_this$platform = this.platform) == null ? void 0 : _this$platform.getSystemInfo());
+          var _this$viewport2 = this.viewport,
+            scale = _this$viewport2.scale,
+            left = _this$viewport2.left,
+            bottom = _this$viewport2.bottom;
+          this.root.setScale(scale, scale, 1);
+          this.root.setPosition(left - size.width / 2, bottom - size.height / 2);
+        };
         _proto.toDesign = function toDesign(location) {
-          // getUILocation 原点在可见区域左下角；先换算到 root 的本地设计坐标（左上角原点）
-          var rootLeft = this.viewWidth / 2 - DESIGN_WIDTH * this.scale / 2;
-          var rootBottom = this.viewHeight / 2 - DESIGN_HEIGHT * this.scale / 2;
-          var localX = (location.x - rootLeft) / this.scale;
-          var localY = (location.y - rootBottom) / this.scale;
-          return {
-            x: localX,
-            y: DESIGN_HEIGHT - localY
-          };
+          return toDesignPoint(location, this.viewport);
         };
         _proto.insideBoard = function insideBoard(point) {
           var area = boardRect(this.layout, 0);
@@ -4462,7 +4852,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             (_this$editor2 = this.editor) == null || _this$editor2.touchStart(point);
             return;
           }
-          if (this.inputLocked()) return;
+          if (this.inputLocked() || this.pressedHit) return;
           if (this.gs.screen === 'Playing') {
             var hudButton = this.hud.hitTest(point);
             if (hudButton) {
@@ -4472,14 +4862,18 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             var hit = this.hitTest(point);
             if (!hit) return;
             this.pressedHit = hit;
-            this.draggingLifted = false;
             this.input.press(point, hit, this.elapsedMs);
           }
         };
         _proto.onTouchMove = function onTouchMove(event) {
           if (this.gs.screen === 'LevelEditor') return;
           if (!this.pressedHit) return;
+          var wasDragging = this.input.isDragging;
           this.input.move(this.toDesign(event.getUILocation()), this.elapsedMs);
+          if (this.input.isDragging) {
+            if (!wasDragging) this.dirty = true; // 首次拿起要隐藏托盘槽位
+            this.dragMoved = true;
+          }
         };
         _proto.onTouchEnd = function onTouchEnd(event) {
           if (this.gs.screen === 'LevelEditor') {
@@ -4488,8 +4882,11 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             return;
           }
           if (!this.pressedHit) return;
+          if (this.inputLocked()) return this.onTouchCancel();
+          this.input.move(this.toDesign(event.getUILocation()), this.elapsedMs);
           var action = this.input.release(this.elapsedMs);
           this.pressedHit = null;
+          this.dirty = true;
           this.applyAction(action);
         };
         _proto.onTouchCancel = function onTouchCancel() {
@@ -4498,9 +4895,9 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             (_this$editor4 = this.editor) == null || _this$editor4.touchCancel();
             return;
           }
+          this.dirty = true;
           this.input.cancel();
           this.pressedHit = null;
-          this.draggingLifted = false;
         };
         _proto.inputLocked = function inputLocked() {
           return this.gs.screen !== 'Playing' || this.resultPending() || this.gs.result !== null;
@@ -4513,11 +4910,25 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             if (slot.placed) continue;
             var rect = slot.rect;
             if (point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height) {
+              var _shape$rotations$rota;
+              var rotation = session.rotationOf(slot.uid);
+              var shape = session.shapeOf(slot.uid);
+              if (!shape) return null;
+              var box = bboxOf((_shape$rotations$rota = shape.rotations[rotation]) != null ? _shape$rotations$rota : shape.cells);
+              var width = box.width * this.board.boardLayout.cellSize;
+              var height = box.height * this.board.boardLayout.cellSize;
+              // 托盘缩略图放大到棋盘尺寸时保持中心不变。
+              var grabRect = {
+                x: rect.x + (rect.width - width) / 2,
+                y: rect.y + (rect.height - height) / 2,
+                width: width,
+                height: height
+              };
               return {
                 source: 'tray',
                 uid: slot.uid,
-                rect: rect,
-                rotation: session.rotationOf(slot.uid)
+                rect: grabRect,
+                rotation: rotation
               };
             }
           }
@@ -4539,15 +4950,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                 return placement.anchor[0] + cx === cellX && placement.anchor[1] + cy === cellY;
               });
               if (!hitCell) return 0; // continue
-              var maxX = 0;
-              var maxY = 0;
-              for (var _iterator3 = _createForOfIteratorHelperLoose(cells), _step3; !(_step3 = _iterator3()).done;) {
-                var _step3$value = _step3.value,
-                  cx = _step3$value[0],
-                  cy = _step3$value[1];
-                if (cx > maxX) maxX = cx;
-                if (cy > maxY) maxY = cy;
-              }
+              var box = bboxOf(cells);
               return {
                 v: {
                   source: 'board',
@@ -4555,8 +4958,8 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                   rect: {
                     x: layout.originX + placement.anchor[0] * layout.cellSize,
                     y: layout.originY + placement.anchor[1] * layout.cellSize,
-                    width: (maxX + 1) * layout.cellSize,
-                    height: (maxY + 1) * layout.cellSize
+                    width: box.width * layout.cellSize,
+                    height: box.height * layout.cellSize
                   },
                   rotation: placement.rotation
                 }
@@ -4589,6 +4992,12 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                 }
                 break;
               }
+            case 'move':
+              {
+                var _result = session.move(action.uid, action.anchor);
+                if (_result.ok) this.hint = null;else this.showToast(this.errorText(_result.error));
+                break;
+              }
             case 'rotate':
               {
                 var rotated = this.gs.rotate(action.uid);
@@ -4599,7 +5008,6 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
               this.gs.lift(action.uid);
               break;
           }
-          this.draggingLifted = false;
         };
         _proto.errorText = function errorText(code) {
           switch (code) {
@@ -4631,38 +5039,39 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           void this.doHint();
         };
         _proto.doUndo = /*#__PURE__*/function () {
-          var _doUndo = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2() {
+          var _doUndo = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee4() {
             var outcome;
-            return _regeneratorRuntime().wrap(function _callee2$(_context2) {
-              while (1) switch (_context2.prev = _context2.next) {
+            return _regeneratorRuntime().wrap(function _callee4$(_context4) {
+              while (1) switch (_context4.prev = _context4.next) {
                 case 0:
+                  this.dirty = true;
                   outcome = this.gs.undo();
                   if (!outcome.ok) {
-                    _context2.next = 3;
+                    _context4.next = 4;
                     break;
                   }
-                  return _context2.abrupt("return");
-                case 3:
+                  return _context4.abrupt("return");
+                case 4:
                   if (outcome.needAd) {
-                    _context2.next = 6;
+                    _context4.next = 7;
                     break;
                   }
                   this.showToast(t('toast.undoEmpty'));
-                  return _context2.abrupt("return");
-                case 6:
-                  _context2.next = 8;
+                  return _context4.abrupt("return");
+                case 7:
+                  _context4.next = 9;
                   return this.withAd('AD04');
-                case 8:
-                  if (!_context2.sent) {
-                    _context2.next = 10;
+                case 9:
+                  if (!_context4.sent) {
+                    _context4.next = 11;
                     break;
                   }
                   this.gs.undo();
-                case 10:
+                case 11:
                 case "end":
-                  return _context2.stop();
+                  return _context4.stop();
               }
-            }, _callee2, this);
+            }, _callee4, this);
           }));
           function doUndo() {
             return _doUndo.apply(this, arguments);
@@ -4670,41 +5079,41 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           return doUndo;
         }();
         _proto.doHint = /*#__PURE__*/function () {
-          var _doHint = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee3() {
+          var _doHint = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee5() {
             var outcome, again;
-            return _regeneratorRuntime().wrap(function _callee3$(_context3) {
-              while (1) switch (_context3.prev = _context3.next) {
+            return _regeneratorRuntime().wrap(function _callee5$(_context5) {
+              while (1) switch (_context5.prev = _context5.next) {
                 case 0:
                   outcome = this.gs.hint();
                   if (!(outcome.ok && outcome.target)) {
-                    _context3.next = 4;
+                    _context5.next = 4;
                     break;
                   }
                   this.showHint(outcome.target);
-                  return _context3.abrupt("return");
+                  return _context5.abrupt("return");
                 case 4:
                   if (!outcome.needAd) {
-                    _context3.next = 11;
+                    _context5.next = 11;
                     break;
                   }
-                  _context3.next = 7;
+                  _context5.next = 7;
                   return this.withAd('AD03');
                 case 7:
-                  if (!_context3.sent) {
-                    _context3.next = 10;
+                  if (!_context5.sent) {
+                    _context5.next = 10;
                     break;
                   }
                   again = this.gs.hint();
                   if (again.ok && again.target) this.showHint(again.target);
                 case 10:
-                  return _context3.abrupt("return");
+                  return _context5.abrupt("return");
                 case 11:
                   if (outcome.error === 'NO_HINT') this.showToast(t('toast.hintNoSolution'));
                 case 12:
                 case "end":
-                  return _context3.stop();
+                  return _context5.stop();
               }
-            }, _callee3, this);
+            }, _callee5, this);
           }));
           function doHint() {
             return _doHint.apply(this, arguments);
@@ -4712,13 +5121,16 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           return doHint;
         }();
         _proto.showHint = function showHint(target) {
+          this.dirty = true;
           this.hint = target;
           this.hintUntil = this.elapsedMs + HINT_DURATION_MS;
         };
         _proto.startLevel = function startLevel(levelId) {
           var _this6 = this;
+          this.dirty = true;
           var result = this.gs.startLevel(levelId);
           if (result.ok) {
+            void this.prepareLevelArt(levelId);
             this.resultShownAt = 0;
             this.seenResult = false;
             this.hint = null;
@@ -4728,7 +5140,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           if (result.reason === 'NO_STAMINA') {
             if (this.gs.canShowAd('AD01').ok) {
               void this.withAd('AD01').then(function (ok) {
-                if (ok) _this6.gs.startLevel(levelId);
+                if (ok && !_this6.disposed) _this6.startLevel(levelId);
               });
             } else {
               this.showToast(this.staminaAdBlockedText());
@@ -4806,24 +5218,24 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           return recover ? label + "\uFF0C" + recover : label;
         };
         _proto.watchStaminaAd = /*#__PURE__*/function () {
-          var _watchStaminaAd = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee4() {
-            return _regeneratorRuntime().wrap(function _callee4$(_context4) {
-              while (1) switch (_context4.prev = _context4.next) {
+          var _watchStaminaAd = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee6() {
+            return _regeneratorRuntime().wrap(function _callee6$(_context6) {
+              while (1) switch (_context6.prev = _context6.next) {
                 case 0:
                   if (this.gs.canShowAd('AD01').ok) {
-                    _context4.next = 3;
+                    _context6.next = 3;
                     break;
                   }
                   this.showToast(this.staminaAdBlockedText());
-                  return _context4.abrupt("return");
+                  return _context6.abrupt("return");
                 case 3:
-                  _context4.next = 5;
+                  _context6.next = 5;
                   return this.withAd('AD01');
                 case 5:
                 case "end":
-                  return _context4.stop();
+                  return _context6.stop();
               }
-            }, _callee4, this);
+            }, _callee6, this);
           }));
           function watchStaminaAd() {
             return _watchStaminaAd.apply(this, arguments);
@@ -4831,48 +5243,54 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           return watchStaminaAd;
         }();
         _proto.withAd = /*#__PURE__*/function () {
-          var _withAd = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee5(slotId) {
+          var _withAd = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee7(slotId) {
             var outcome;
-            return _regeneratorRuntime().wrap(function _callee5$(_context5) {
-              while (1) switch (_context5.prev = _context5.next) {
+            return _regeneratorRuntime().wrap(function _callee7$(_context7) {
+              while (1) switch (_context7.prev = _context7.next) {
                 case 0:
                   if (!this.adsBusy) {
-                    _context5.next = 2;
+                    _context7.next = 2;
                     break;
                   }
-                  return _context5.abrupt("return", false);
+                  return _context7.abrupt("return", false);
                 case 2:
+                  this.dirty = true;
                   this.adsBusy = true;
-                  _context5.prev = 3;
-                  _context5.next = 6;
+                  _context7.prev = 4;
+                  _context7.next = 7;
                   return this.gs.playAd(slotId);
-                case 6:
-                  outcome = _context5.sent;
+                case 7:
+                  outcome = _context7.sent;
                   if (!outcome.rewarded) {
                     this.showToast(outcome.shown && outcome.reason === 'NOT_COMPLETED' ? t('ad.notCompleted') : this.adDenyText(outcome.reason));
                   }
-                  return _context5.abrupt("return", outcome.rewarded);
-                case 9:
-                  _context5.prev = 9;
+                  return _context7.abrupt("return", outcome.rewarded);
+                case 10:
+                  _context7.prev = 10;
                   this.adsBusy = false;
-                  return _context5.finish(9);
-                case 12:
+                  this.dirty = true;
+                  return _context7.finish(10);
+                case 14:
                 case "end":
-                  return _context5.stop();
+                  return _context7.stop();
               }
-            }, _callee5, this, [[3,, 9, 12]]);
+            }, _callee7, this, [[4,, 10, 14]]);
           }));
-          function withAd(_x) {
+          function withAd(_x4) {
             return _withAd.apply(this, arguments);
           }
           return withAd;
         }();
         _proto.showToast = function showToast(text) {
           if (!text) return;
+          this.dirty = true;
           this.toast = text;
           this.toastUntil = this.elapsedMs + 2000;
         };
         _proto.onDestroy = function onDestroy() {
+          this.disposed = true;
+          this.booted = false;
+          releaseAnimalArt();
           this.root.off(Node.EventType.TOUCH_START, this.onTouchStart, this);
           this.root.off(Node.EventType.TOUCH_MOVE, this.onTouchMove, this);
           this.root.off(Node.EventType.TOUCH_END, this.onTouchEnd, this);
@@ -4888,28 +5306,6 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
         };
         return GameEntry;
       }(Component)) || _class));
-
-      /** 预览合法性：与 Session 内部使用同一套 core 判定。 */
-      function canPlacePreview(session, uid, rotation, anchor) {
-        var _shape$rotations$rota;
-        var shape = session.shapeOf(uid);
-        if (!shape) return false;
-        // Session 的 canPlace 语义与 core 一致：越界/压洞/重叠都非法
-        var board = session.board;
-        var cells = (_shape$rotations$rota = shape.rotations[rotation]) != null ? _shape$rotations$rota : shape.cells;
-        for (var _iterator4 = _createForOfIteratorHelperLoose(cells), _step4; !(_step4 = _iterator4()).done;) {
-          var _step4$value = _step4.value,
-            cx = _step4$value[0],
-            cy = _step4$value[1];
-          var gx = anchor[0] + cx;
-          var gy = anchor[1] + cy;
-          if (gx < 0 || gy < 0 || gx >= board.cols || gy >= board.rows) return false;
-          var index = gy * board.cols + gx;
-          if (board.terrain[index] !== 1) return false;
-          if (board.occupied[index] === 1) return false;
-        }
-        return true;
-      }
 
       /** 毫秒 → `m:ss`（向上取整，避免显示 0:00 却还没恢复）。 */
       function formatCountdown(ms) {
@@ -4996,9 +5392,11 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
             ok: true,
             degrade: 'none'
           };
+          this.saveReadOnly = false;
           this.guideStep = null;
           this.settled = false;
           this.booted = false;
+          this.lastPersisted = null;
           this.platform = options.platform;
           this.adsConfig = options.adsConfig;
           this.economy = options.economy;
@@ -5064,7 +5462,15 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
                 case 0:
                   now = this.clock.now();
                   loaded = loadSave(this.platform.storage, now);
+                  this.lastPersisted = null;
                   this.save = loaded.save;
+                  this.saveReadOnly = loaded.status === 'read-failed';
+                  if (this.saveReadOnly) {
+                    this.telemetry.track('boot_fail', {
+                      stage: 'save_read',
+                      errorCode: 'READ_FAILED'
+                    });
+                  }
                   if (loaded.status === 'reset-unknown-version') {
                     this.telemetry.track('boot_fail', {
                       stage: 'save_reset',
@@ -5082,11 +5488,11 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
                     platform: this.platform.name,
                     version: '0.1.0',
                     bootMs: 0,
-                    coldStart: loaded.status !== 'loaded'
+                    coldStart: loaded.status === 'default' || loaded.status === 'reset-unknown-version'
                   });
                   this.screen = 'Home';
                   this.booted = true;
-                case 11:
+                case 14:
                 case "end":
                   return _context.stop();
               }
@@ -5488,7 +5894,17 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
           this.persist();
         };
         _proto.persist = function persist() {
+          if (this.saveReadOnly) {
+            this.lastSaveResult = {
+              ok: false,
+              degrade: 'failed'
+            };
+            return this.lastSaveResult;
+          }
+          var serialized = JSON.stringify(this.save);
+          if (serialized === this.lastPersisted) return this.lastSaveResult;
           var result = writeSave(this.platform.storage, this.save);
+          this.lastPersisted = result.degrade === 'none' && !result.snapshotPending ? serialized : null;
           this.lastSaveResult = result;
           if (!result.ok || result.degrade === 'minimal') {
             this.telemetry.track('save_fail', {
@@ -5500,6 +5916,8 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
         };
         _proto.resetProgress = function resetProgress() {
           resetSave(this.platform.storage);
+          this.saveReadOnly = false;
+          this.lastPersisted = null;
           this.save = defaultSave(this.clock.now());
           this.session = null;
           this.result = null;
@@ -5799,8 +6217,243 @@ System.register("chunks:///_virtual/hint.ts", ['./rollupPluginModLoBabelHelpers.
   };
 });
 
+System.register("chunks:///_virtual/HomeScreen.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './style.ts', './animalArt.ts', './theme.ts'], function (exports) {
+  var _extends, _createForOfIteratorHelperLoose, cclegacy, Node, UITransform, resultRect, centerButton, drawPaw, fillRound, bottomLeft, animalArtFrame, mix;
+  return {
+    setters: [function (module) {
+      _extends = module.extends;
+      _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
+    }, function (module) {
+      cclegacy = module.cclegacy;
+      Node = module.Node;
+      UITransform = module.UITransform;
+    }, function (module) {
+      resultRect = module.resultRect;
+      centerButton = module.centerButton;
+    }, function (module) {
+      drawPaw = module.drawPaw;
+      fillRound = module.fillRound;
+      bottomLeft = module.bottomLeft;
+    }, function (module) {
+      animalArtFrame = module.animalArtFrame;
+    }, function (module) {
+      mix = module.mix;
+    }],
+    execute: function () {
+      exports({
+        patchStaminaAdHint: patchStaminaAdHint,
+        renderHome: renderHome
+      });
+      cclegacy._RF.push({}, "08987MhW69KyaeD01uN50CK", "HomeScreen", undefined);
+      function renderHome(ui, data) {
+        var _data$currentLevelId;
+        var t = function t(key, params) {
+          return data.textOf(key, params);
+        };
+        var panel = homePanel(data);
+        var p = data.palette;
+        ui.panel(panel, data);
+        ui.labels.place(0, centerButton(panel, 600, 112, 52 - panel.y), t('app.title'), {
+          fontSize: 82,
+          bold: true,
+          color: p.text,
+          align: 'center',
+          outline: {
+            color: '#fff8de',
+            width: 9
+          },
+          shadow: true,
+          visibleHeight: ui.visibleHeight
+        });
+        for (var _i = 0, _arr = [-1, 1]; _i < _arr.length; _i++) {
+          var side = _arr[_i];
+          drawPaw(ui.graphics, panel.x + panel.width / 2 + side * 260, 108, ui.visibleHeight, 52, p.accent);
+        }
+        var friends = animalArtFrame('friends');
+        if (friends) ui.picture('friends', centerButton(panel, 700, 350, -284), friends);
+
+        // 三条数值胶囊：体力 / 叶片 / 星级
+        var stats = [{
+          name: t('hud.stamina'),
+          value: String(data.stamina)
+        }, {
+          name: t('hud.leaves'),
+          value: String(data.leaves)
+        }, {
+          name: t('result.stars'),
+          value: String(data.totalStars)
+        }];
+        var pillW = 168;
+        var gap = 12;
+        var pillsW = stats.length * pillW + (stats.length - 1) * gap;
+        var statsY = panel.y + 92;
+        stats.forEach(function (stat, i) {
+          var _i2;
+          var rect = {
+            x: panel.x + (panel.width - pillsW) / 2 + i * (pillW + gap),
+            y: statsY,
+            width: pillW,
+            height: 112
+          };
+          var tint = (_i2 = [p.accent, p.cell, '#ffc94c'][i]) != null ? _i2 : p.cell;
+          fillRound(ui.graphics, rect, ui.visibleHeight, mix(p.board, tint, 0.29), 255, 32);
+          ui.labels.place(1 + i * 2, {
+            x: rect.x,
+            y: rect.y + 10,
+            width: rect.width,
+            height: 58
+          }, stat.value, {
+            fontSize: 40,
+            bold: true,
+            align: 'center',
+            color: data.palette.text,
+            visibleHeight: ui.visibleHeight
+          });
+          ui.labels.place(2 + i * 2, {
+            x: rect.x,
+            y: rect.y + 66,
+            width: rect.width,
+            height: 34
+          }, stat.name, {
+            fontSize: 20,
+            color: data.palette.muted,
+            visibleHeight: ui.visibleHeight
+          });
+        });
+        var nextLevel = (_data$currentLevelId = data.currentLevelId) != null ? _data$currentLevelId : firstUnlocked(data);
+        var buttonW = 522;
+        ui.button(centerButton(panel, buttonW, 112, 232), t('home.start'), function () {
+          if (nextLevel) ui.callbacks.onStartLevel(nextLevel);else ui.callbacks.onOpenLevels();
+        }, data, 'primary', 42);
+        var links = [{
+          title: 'home.levels',
+          id: 'A03',
+          open: ui.callbacks.onOpenLevels
+        }, {
+          title: 'home.gallery',
+          id: 'A02',
+          open: ui.callbacks.onOpenGallery
+        }, {
+          title: 'home.skins',
+          id: 'A01',
+          open: ui.callbacks.onOpenSkins
+        }];
+        links.forEach(function (_ref, i) {
+          var title = _ref.title,
+            id = _ref.id,
+            open = _ref.open;
+          var x = panel.x + 30 + 184 * i;
+          ui.drawAnimalArt({
+            x: x,
+            y: panel.y + 370,
+            width: 172,
+            height: 116
+          }, id);
+          hitArea(ui, {
+            x: x,
+            y: panel.y + 370,
+            width: 172,
+            height: 110
+          }, open);
+          ui.button({
+            x: x,
+            y: panel.y + 480,
+            width: 172,
+            height: 84
+          }, t(title), open, data, 'secondary', 30);
+        });
+        if (data.staminaAd.visible) renderStaminaAd(ui, panel, data);
+        ui.button(centerButton(panel, 264, 66, panel.height - 96), t('settings.title'), ui.callbacks.onOpenSettings, data, 'ghost', 24);
+      }
+
+      /**
+       * 体力广告行：可展示 → 正常按钮；额度用尽/不可用 → 置灰卡片 + 恢复倒计时。
+       * 关键点：**不隐藏入口**。隐藏后玩家只看到"体力不足，看广告可 +3"却没有广告可看。
+       */
+      function renderStaminaAd(ui, panel, data) {
+        var rect = staminaAdRect(panel);
+        if (data.staminaAd.enabled) {
+          ui.button(rect, data.staminaAd.label, ui.callbacks.onWatchStaminaAd, data, 'secondary', 26);
+          return;
+        }
+        // 置灰入口：点击仍然给出准确原因（由 GameEntry 弹 toast），不做假死按钮
+        ui.well(rect, data, 18);
+        hitArea(ui, rect, ui.callbacks.onWatchStaminaAd);
+        ui.labels.place(7, {
+          x: rect.x,
+          y: rect.y + 8,
+          width: rect.width,
+          height: 36
+        }, data.staminaAd.label, {
+          fontSize: 24,
+          color: data.palette.muted,
+          visibleHeight: ui.visibleHeight
+        });
+        if (data.staminaAd.hint) {
+          ui.labels.place(8, {
+            x: rect.x,
+            y: rect.y + 42,
+            width: rect.width,
+            height: 30
+          }, data.staminaAd.hint, {
+            fontSize: 20,
+            color: data.palette.muted,
+            visibleHeight: ui.visibleHeight
+          });
+        }
+      }
+      function homePanel(data) {
+        return _extends({}, resultRect(data.layout), {
+          y: 444,
+          height: data.staminaAd.visible ? 788 : 688
+        });
+      }
+      function staminaAdRect(panel) {
+        return centerButton(panel, 460, 80, 592);
+      }
+
+      /** 透明点击区：置灰入口也要能点出原因提示。 */
+      function hitArea(ui, rect, onClick) {
+        var node = new Node('hit-area');
+        var transform = node.addComponent(UITransform);
+        transform.setAnchorPoint(0, 0);
+        transform.setContentSize(rect.width, rect.height);
+        var pos = bottomLeft(rect.x, rect.y, rect.height, ui.visibleHeight);
+        node.setPosition(pos.x, pos.y);
+        node.on(Node.EventType.TOUCH_END, onClick, node);
+        ui.content.addChild(node);
+      }
+
+      /** 只刷新"体力 x:xx 后恢复"这一行；按钮节点保持不动，避免每秒重建时吞掉点击。 */
+      function patchStaminaAdHint(ui, data) {
+        if (data.screen !== 'Home' || !data.staminaAd.visible || data.staminaAd.enabled) return;
+        var rect = staminaAdRect(homePanel(data));
+        ui.labels.place(8, {
+          x: rect.x,
+          y: rect.y + 42,
+          width: rect.width,
+          height: 30
+        }, data.staminaAd.hint, {
+          fontSize: 20,
+          color: data.palette.muted,
+          visibleHeight: ui.visibleHeight
+        });
+      }
+      function firstUnlocked(data) {
+        var _data$levelIds$;
+        for (var _iterator = _createForOfIteratorHelperLoose(data.levelIds), _step; !(_step = _iterator()).done;) {
+          var levelId = _step.value;
+          if (data.isUnlocked(levelId) && data.starsOf(levelId) === 0) return levelId;
+        }
+        return (_data$levelIds$ = data.levelIds[0]) != null ? _data$levelIds$ : null;
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
 System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
-  var _extends, cclegacy, hudRect, newLayer, addGraphics, LabelPool, fillRound, fillGradient, strokeRound, bottomLeft, colorOf, withAlpha, mix;
+  var _extends, cclegacy, hudRect, newLayer, addGraphics, LabelPool, fillRound, strokeRound, fillGradient, bottomLeft, colorOf, mix, withAlpha;
   return {
     setters: [function (module) {
       _extends = module.extends;
@@ -5814,13 +6467,13 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
       LabelPool = module.LabelPool;
     }, function (module) {
       fillRound = module.fillRound;
-      fillGradient = module.fillGradient;
       strokeRound = module.strokeRound;
+      fillGradient = module.fillGradient;
       bottomLeft = module.bottomLeft;
       colorOf = module.colorOf;
     }, function (module) {
-      withAlpha = module.withAlpha;
       mix = module.mix;
+      withAlpha = module.withAlpha;
     }],
     execute: function () {
       cclegacy._RF.push({}, "ae328dd1utMeJir04DWiSLp", "HudView", undefined);
@@ -5857,16 +6510,11 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
           var g = this.graphics;
           g.clear();
           var area = hudRect(input.layout, input.safeTop);
-
-          // 悬浮卡片：投影 + 渐变 + 描边
           fillRound(g, _extends({}, area, {
             y: area.y + 6
-          }), this.visibleHeight, withAlpha(p.shadow, 0.18), 255, 24);
-          fillRound(g, _extends({}, area, {
-            y: area.y + 3
-          }), this.visibleHeight, withAlpha(p.shadow, 0.14), 255, 24);
-          fillGradient(g, area, this.visibleHeight, 24, p.panelTop, p.panelBottom);
-          strokeRound(g, area, this.visibleHeight, p.border, 255, 24, 1.5, 0.75);
+          }), this.visibleHeight, p.hole, 90, 38);
+          fillRound(g, area, this.visibleHeight, p.board, 250, 38);
+          strokeRound(g, area, this.visibleHeight, '#fffef5', 230, 38, 4, 2);
           var buttonWidth = 108;
           var buttonHeight = 84;
           var gap = 12;
@@ -5907,7 +6555,8 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
           }, input.textOf('hud.level', {
             level: input.levelId.replace('L', '')
           }), {
-            fontSize: 33,
+            fontSize: 35,
+            bold: true,
             color: p.text,
             align: 'left',
             visibleHeight: this.visibleHeight
@@ -5928,8 +6577,8 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
             width: pillW,
             height: pillH
           };
-          fillRound(g, pill1, this.visibleHeight, mix(p.panelBottom, p.text, 0.1), 255, 21);
-          fillRound(g, pill2, this.visibleHeight, mix(p.panelBottom, p.text, 0.1), 255, 21);
+          fillRound(g, pill1, this.visibleHeight, mix(p.board, p.accent, 0.33), 255, 21);
+          fillRound(g, pill2, this.visibleHeight, mix(p.board, p.cell, 0.45), 255, 21);
           this.labels.place(1, pill1, input.textOf('hud.stamina') + " " + input.stamina, {
             fontSize: 23,
             color: p.text,
@@ -5947,6 +6596,7 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
             height: undo.height - 16
           }, input.textOf('hud.undo') + " " + input.undoLeft, {
             fontSize: 23,
+            bold: true,
             align: 'center',
             color: p.secondaryText,
             visibleHeight: this.visibleHeight
@@ -5958,6 +6608,7 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
             height: hint.height - 16
           }, input.textOf('hud.hint') + " " + input.hintsLeft, {
             fontSize: 23,
+            bold: true,
             align: 'center',
             color: p.secondaryText,
             visibleHeight: this.visibleHeight
@@ -5969,6 +6620,7 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
             height: pause.height - 16
           }, input.textOf('hud.pause'), {
             fontSize: 23,
+            bold: true,
             align: 'center',
             color: p.secondaryText,
             visibleHeight: this.visibleHeight
@@ -5981,7 +6633,7 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
           var g = this.graphics;
           var alpha = dimmed ? 120 : 255;
           var lip = 6;
-          var radius = 18;
+          var radius = 30;
           fillRound(g, rect, this.visibleHeight, p.secondaryLip, alpha, radius);
           fillGradient(g, {
             x: rect.x,
@@ -6003,10 +6655,12 @@ System.register("chunks:///_virtual/HudView.ts", ['./rollupPluginModLoBabelHelpe
   };
 });
 
-System.register("chunks:///_virtual/index.ts", ['cc', './mock.ts', './wechat.ts'], function (exports) {
-  var cclegacy, createMockPlatform, createWechatPlatform;
+System.register("chunks:///_virtual/index.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './mock.ts', './wechat.ts'], function (exports) {
+  var _extends, cclegacy, createMockPlatform, createWechatPlatform;
   return {
     setters: [function (module) {
+      _extends = module.extends;
+    }, function (module) {
       cclegacy = module.cclegacy;
     }, function (module) {
       createMockPlatform = module.createMockPlatform;
@@ -6016,7 +6670,8 @@ System.register("chunks:///_virtual/index.ts", ['cc', './mock.ts', './wechat.ts'
     execute: function () {
       exports({
         configuredSlotsOf: configuredSlotsOf,
-        createPlatform: createPlatform
+        createPlatform: createPlatform,
+        wechatEnv: wechatEnv
       });
       cclegacy._RF.push({}, "8b64fmQstFEjrtQEK2lWIAD", "index", undefined);
       function createPlatform(options) {
@@ -6038,11 +6693,14 @@ System.register("chunks:///_virtual/index.ts", ['cc', './mock.ts', './wechat.ts'
         }
         return out;
       }
-      var DEV_ENV = exports('DEV_ENV', {
-        env: 'dev',
+      var common = {
         version: '0.1.0',
         resVersion: '10001',
         remoteBaseUrl: '',
+        telemetryEnabled: true
+      };
+      var DEV_ENV = exports('DEV_ENV', _extends({}, common, {
+        env: 'dev',
         adUnitIds: {
           AD01: 'mock-ad-unit-01',
           AD02: 'mock-ad-unit-02',
@@ -6050,9 +6708,31 @@ System.register("chunks:///_virtual/index.ts", ['cc', './mock.ts', './wechat.ts'
           AD04: 'mock-ad-unit-04',
           AD05: 'mock-ad-unit-05'
         },
-        telemetryEnabled: true,
         logLevel: 'debug'
-      });
+      }));
+
+      /** 缺失、损坏或误填模拟 ID 时只关闭对应入口，微信存储仍照常工作。 */
+      function wechatEnv(config) {
+        var adUnitIds = {};
+        if (config && typeof config === 'object' && 'adUnitIds' in config) {
+          var ids = config.adUnitIds;
+          if (ids && typeof ids === 'object') {
+            for (var _i2 = 0, _Object$entries = Object.entries(ids); _i2 < _Object$entries.length; _i2++) {
+              var _Object$entries$_i = _Object$entries[_i2],
+                slot = _Object$entries$_i[0],
+                id = _Object$entries$_i[1];
+              if (/^AD0[1-7]$/.test(slot) && typeof id === 'string' && /^adunit-[a-z0-9]+$/i.test(id.trim())) {
+                adUnitIds[slot] = id.trim();
+              }
+            }
+          }
+        }
+        return _extends({}, common, {
+          env: 'prod',
+          logLevel: 'warn',
+          adUnitIds: adUnitIds
+        });
+      }
       cclegacy._RF.pop();
     }
   };
@@ -6188,6 +6868,11 @@ System.register("chunks:///_virtual/inputController.ts", ['./rollupPluginModLoBa
               };
             }
             if (this.anchor && this.valid) {
+              if (this.source === 'board') return {
+                type: 'move',
+                uid: uid,
+                anchor: this.anchor
+              };
               return {
                 type: 'place',
                 uid: uid,
@@ -6251,7 +6936,7 @@ System.register("chunks:///_virtual/inputController.ts", ['./rollupPluginModLoBa
 });
 
 System.register("chunks:///_virtual/layout.ts", ['cc', './constants.ts'], function (exports) {
-  var cclegacy, DESIGN_WIDTH, TRAY_PAGE_SIZE, DESIGN_HEIGHT, TRAY_SLOTS_PER_ROW, TRAY_ROWS;
+  var cclegacy, DESIGN_WIDTH, TRAY_PAGE_SIZE, DESIGN_HEIGHT, TRAY_ROWS;
   return {
     setters: [function (module) {
       cclegacy = module.cclegacy;
@@ -6259,7 +6944,6 @@ System.register("chunks:///_virtual/layout.ts", ['cc', './constants.ts'], functi
       DESIGN_WIDTH = module.DESIGN_WIDTH;
       TRAY_PAGE_SIZE = module.TRAY_PAGE_SIZE;
       DESIGN_HEIGHT = module.DESIGN_HEIGHT;
-      TRAY_SLOTS_PER_ROW = module.TRAY_SLOTS_PER_ROW;
       TRAY_ROWS = module.TRAY_ROWS;
     }],
     execute: function () {
@@ -6345,24 +7029,24 @@ System.register("chunks:///_virtual/layout.ts", ['cc', './constants.ts'], functi
         return Math.max(1, Math.ceil(instanceCount / TRAY_PAGE_SIZE));
       }
 
-      /** 托盘槽位（每页 16 个，8 列 × 2 行）。 */
+      /** 少量动物放大为单排。多排时末行居中，落位后仍保留原槽位。 */
       function traySlotRects(layout, page, instanceCount) {
         var tray = trayRect(layout);
-        var slotWidth = tray.width / TRAY_SLOTS_PER_ROW;
-        var slotHeight = tray.height / TRAY_ROWS;
-        var total = pageCountOf(instanceCount);
-        var currentPage = Math.max(0, Math.min(page, total - 1));
-        var remaining = Math.max(0, instanceCount - currentPage * TRAY_PAGE_SIZE);
-        var slotsOnPage = Math.min(TRAY_PAGE_SIZE, remaining);
+        var current = Math.max(0, Math.min(page, pageCountOf(instanceCount) - 1));
+        var count = Math.min(TRAY_PAGE_SIZE, instanceCount - current * TRAY_PAGE_SIZE);
+        var rows = count <= 4 ? 1 : TRAY_ROWS;
+        var cols = Math.max(1, Math.ceil(count / rows));
+        var width = Math.min(240, (tray.width - 20) / cols);
+        var height = (tray.height - 72) / rows;
         var rects = [];
-        for (var i = 0; i < slotsOnPage; i++) {
-          var row = Math.floor(i / TRAY_SLOTS_PER_ROW);
-          var col = i % TRAY_SLOTS_PER_ROW;
+        for (var i = 0; i < count; i++) {
+          var row = Math.floor(i / cols);
+          var inRow = Math.min(cols, count - row * cols);
           rects.push({
-            x: tray.x + col * slotWidth,
-            y: tray.y + row * slotHeight,
-            width: slotWidth,
-            height: slotHeight
+            x: tray.x + (tray.width - width * inRow) / 2 + i % cols * width,
+            y: tray.y + 48 + row * height,
+            width: width,
+            height: height
           });
         }
         return rects;
@@ -7496,9 +8180,112 @@ System.register("chunks:///_virtual/LevelEditorView.ts", ['./rollupPluginModLoBa
   };
 });
 
-System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './levelEditor.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './GameEntry.ts', './HudView.ts', './LevelEditorView.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './inputController.ts', './layout.ts', './nodes.ts', './rotateQueue.ts', './style.ts', './theme.ts'], function () {
+System.register("chunks:///_virtual/LevelSelectScreen.ts", ['cc', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
+  var cclegacy, makeLabelNode, drawPaw, withAlpha;
   return {
-    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+    }, function (module) {
+      makeLabelNode = module.makeLabelNode;
+    }, function (module) {
+      drawPaw = module.drawPaw;
+    }, function (module) {
+      withAlpha = module.withAlpha;
+    }],
+    execute: function () {
+      exports('renderLevelSelect', renderLevelSelect);
+      cclegacy._RF.push({}, "b18f9co9bxP6Zm8KxcDthM+", "LevelSelectScreen", undefined);
+      function renderLevelSelect(ui, data) {
+        var panel = {
+          x: data.layout.offsetX + 30,
+          y: 160,
+          width: 690,
+          height: 1000
+        };
+        ui.panel(panel, data);
+        ui.labels.place(0, {
+          x: panel.x,
+          y: panel.y + 22,
+          width: panel.width,
+          height: 64
+        }, data.textOf('levelSelect.title'), {
+          fontSize: 44,
+          color: data.palette.text,
+          shadow: data.palette.isDark,
+          visibleHeight: ui.visibleHeight
+        });
+        ui.drawAnimalArt({
+          x: panel.x + 34,
+          y: panel.y - 76,
+          width: 130,
+          height: 124
+        }, 'A08');
+        ui.drawAnimalArt({
+          x: panel.x + panel.width - 164,
+          y: panel.y - 76,
+          width: 130,
+          height: 124
+        }, 'A01');
+        var cols = 5;
+        var cellW = (panel.width - 60) / cols;
+        var cellH = 112;
+        data.levelIds.forEach(function (levelId, i) {
+          var row = Math.floor(i / cols);
+          var col = i % cols;
+          var rect = {
+            x: panel.x + 30 + col * cellW + 5,
+            y: panel.y + 104 + row * (cellH + 10),
+            width: cellW - 10,
+            height: cellH
+          };
+          var unlocked = data.isUnlocked(levelId);
+          var isCurrent = data.currentLevelId === levelId;
+          ui.button(rect, '', function () {
+            return ui.callbacks.onStartLevel(levelId);
+          }, data, unlocked ? 'primary' : 'secondary', 34, isCurrent ? data.palette.accent : undefined);
+          makeLabelNode(ui.content, {
+            x: rect.x,
+            y: rect.y + 14,
+            width: rect.width,
+            height: 48
+          }, String(Number(levelId.slice(1))), {
+            fontSize: 34,
+            bold: true,
+            color: unlocked ? data.palette.text : withAlpha(data.palette.text, 0.55),
+            visibleHeight: ui.visibleHeight
+          });
+        });
+        // 所有关卡按钮都创建之后再加装饰层，避免后续按钮遮住星星。
+        data.levelIds.forEach(function (levelId, i) {
+          var x = panel.x + 30 + (i % cols + 0.5) * cellW;
+          var y = panel.y + 187 + Math.floor(i / cols) * (cellH + 10);
+          if (data.isUnlocked(levelId)) {
+            ui.drawStars({
+              x: x - 50,
+              y: y - 17,
+              width: 100,
+              height: 34
+            }, data.starsOf(levelId), 11, 26, data);
+          } else {
+            drawPaw(ui.decorGraphics(), x, y, ui.visibleHeight, 27, withAlpha(data.palette.hole, 0.56));
+          }
+        });
+        ui.button({
+          x: panel.x + 30,
+          y: panel.y + panel.height - 96,
+          width: panel.width - 60,
+          height: 80
+        }, data.textOf('common.close'), ui.callbacks.onHome, data, 'ghost', 28);
+        ui.labels.hideFrom(1);
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './levelEditor.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './GameEntry.ts', './HudView.ts', './LevelEditorView.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './inputController.ts', './layout.ts', './nodes.ts', './rotateQueue.ts', './GalleryScreen.ts', './HomeScreen.ts', './LevelSelectScreen.ts', './PauseScreen.ts', './ResultScreen.ts', './ScreenPainter.ts', './SettingsScreen.ts', './SkinShopScreen.ts', './style.ts', './theme.ts', './viewport.ts'], function () {
+  return {
+    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
     execute: function () {}
   };
 });
@@ -7925,7 +8712,7 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
         }
       }
       function makeLabelNode(parent, rect, text, options) {
-        var _options$visibleHeigh, _options$fontSize, _options$fontSize2, _options$color;
+        var _options$visibleHeigh, _options$bold, _options$fontSize, _options$fontSize2, _options$color;
         if (options === void 0) {
           options = {};
         }
@@ -7939,6 +8726,7 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
         parent.addChild(node);
         var label = node.addComponent(Label);
         label.string = text;
+        label.isBold = (_options$bold = options.bold) != null ? _options$bold : false;
         label.fontSize = (_options$fontSize = options.fontSize) != null ? _options$fontSize : 28;
         label.lineHeight = ((_options$fontSize2 = options.fontSize) != null ? _options$fontSize2 : 28) + 6;
         label.color = colorOf((_options$color = options.color) != null ? _options$color : UI_COLORS.white);
@@ -7984,13 +8772,14 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
           return this.labels[index];
         };
         _proto.place = function place(index, rect, text, options) {
-          var _options$fontSize3;
+          var _options$bold2, _options$fontSize3;
           if (options === void 0) {
             options = {};
           }
           var label = this.at(index);
           label.node.active = true;
           setLabel(label, rect, text, this.visibleHeight);
+          label.isBold = (_options$bold2 = options.bold) != null ? _options$bold2 : false;
           label.fontSize = (_options$fontSize3 = options.fontSize) != null ? _options$fontSize3 : label.fontSize;
           label.lineHeight = label.fontSize + 6;
           if (options.color) label.color = colorOf(options.color);
@@ -8043,6 +8832,7 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
         var pressOffset = (_options$pressOffset = options.pressOffset) != null ? _options$pressOffset : 2;
         var label = makeLabelNode(parent, rect, text, {
           fontSize: (_options$fontSize4 = options.fontSize) != null ? _options$fontSize4 : 30,
+          bold: true,
           visibleHeight: visibleHeight,
           color: (_options$textColor = options.textColor) != null ? _options$textColor : UI_COLORS.white
         });
@@ -8079,6 +8869,46 @@ System.register("chunks:///_virtual/nodes.ts", ['./rollupPluginModLoBabelHelpers
   };
 });
 
+System.register("chunks:///_virtual/PauseScreen.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts'], function (exports) {
+  var _extends, cclegacy, resultRect, centerButton;
+  return {
+    setters: [function (module) {
+      _extends = module.extends;
+    }, function (module) {
+      cclegacy = module.cclegacy;
+    }, function (module) {
+      resultRect = module.resultRect;
+      centerButton = module.centerButton;
+    }],
+    execute: function () {
+      exports('renderPaused', renderPaused);
+      cclegacy._RF.push({}, "fe8ebXT4QNBZ7EoCEgwzC+Y", "PauseScreen", undefined);
+      function renderPaused(ui, data) {
+        var panel = _extends({}, resultRect(data.layout), {
+          y: 250,
+          height: 570
+        });
+        ui.panel(panel, data);
+        ui.labels.place(0, {
+          x: panel.x,
+          y: panel.y + 40,
+          width: panel.width,
+          height: 78
+        }, data.textOf('pause.title'), {
+          fontSize: 50,
+          color: data.palette.text,
+          shadow: data.palette.isDark,
+          visibleHeight: ui.visibleHeight
+        });
+        ui.button(centerButton(panel, 420, 88, 176), data.textOf('pause.resume'), ui.callbacks.onResume, data, 'primary', 32);
+        ui.button(centerButton(panel, 420, 88, 284), data.textOf('pause.restart'), ui.callbacks.onRestart, data, 'secondary', 28);
+        ui.button(centerButton(panel, 420, 88, 392), data.textOf('pause.quit'), ui.callbacks.onHome, data, 'ghost', 26);
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
 System.register("chunks:///_virtual/platform.ts", ['cc'], function () {
   var cclegacy;
   return {
@@ -8091,6 +8921,95 @@ System.register("chunks:///_virtual/platform.ts", ['cc'], function () {
        * 平台接口（§15.1）。app 只依赖此接口，ui 不直接调平台 SDK。
        */
       /** 「导出文件」结果：Web 下载 / 微信写用户目录，detail 给 UI 提示用。 */
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/ResultScreen.ts", ['cc', './layout.ts', './animalArt.ts'], function (exports) {
+  var cclegacy, resultRect, centerButton, animalArtFrame;
+  return {
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+    }, function (module) {
+      resultRect = module.resultRect;
+      centerButton = module.centerButton;
+    }, function (module) {
+      animalArtFrame = module.animalArtFrame;
+    }],
+    execute: function () {
+      exports('renderResult', renderResult);
+      cclegacy._RF.push({}, "fca39uuzqNGzJgygyEZ7bB+", "ResultScreen", undefined);
+      function renderResult(ui, data) {
+        var panel = resultRect(data.layout);
+        ui.panel(panel, data);
+        var result = data.result;
+        var t = data.textOf;
+        if (!result) {
+          ui.button(centerButton(panel, 400, 88, panel.height / 2), t('common.close'), ui.callbacks.onHome, data, 'secondary');
+          return;
+        }
+        var won = result.outcome === 'won';
+        var friends = animalArtFrame('friends');
+        if (won && friends) ui.picture('cheer', centerButton(panel, 400, 200, -180), friends);
+        ui.labels.place(0, {
+          x: panel.x,
+          y: panel.y + 30,
+          width: panel.width,
+          height: 74
+        }, won ? t('result.winTitle') : t('result.loseTitle'), {
+          fontSize: 52,
+          bold: true,
+          color: data.palette.text,
+          shadow: data.palette.isDark,
+          visibleHeight: ui.visibleHeight
+        });
+        if (won) {
+          ui.drawStars({
+            x: panel.x,
+            y: panel.y + 112,
+            width: panel.width,
+            height: 92
+          }, result.stars, 30, 78, data);
+        }
+        var pill = {
+          x: panel.x + 120,
+          y: panel.y + 220,
+          width: panel.width - 240,
+          height: 62
+        };
+        ui.card(pill, data, 33);
+        ui.labels.place(2, pill, t('result.leaves') + " +" + result.leaves + "    " + t('hud.leaves') + " " + data.leaves, {
+          fontSize: 28,
+          color: data.palette.text,
+          visibleHeight: ui.visibleHeight
+        });
+        var offset = 306;
+        var step = 92;
+        if (data.canDoubleAd) {
+          ui.button(centerButton(panel, 460, 80, offset), t('result.double'), ui.callbacks.onDoubleAd, data, 'secondary', 26);
+          offset += step;
+        } else if (result.doubled) {
+          ui.labels.place(3, {
+            x: panel.x,
+            y: panel.y + offset,
+            width: panel.width,
+            height: 56
+          }, t('result.doubled'), {
+            fontSize: 26,
+            color: data.palette.success,
+            visibleHeight: ui.visibleHeight
+          });
+          offset += 64;
+        }
+        if (won) {
+          ui.button(centerButton(panel, 460, 80, offset), t('result.next'), ui.callbacks.onNextLevel, data, 'primary', 32);
+          offset += step;
+        }
+        ui.button(centerButton(panel, 460, 80, offset), t('result.replay'), ui.callbacks.onReplay, data, 'secondary', 30);
+        offset += step;
+        ui.button(centerButton(panel, 460, 80, offset), t('result.home'), ui.callbacks.onHome, data, 'ghost', 30);
+      }
       cclegacy._RF.pop();
     }
   };
@@ -8348,34 +9267,79 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
           }
         };
       }
-      /** 读取存档；未知版本先备份到 save_backup 再重置（§12.4）。 */
-      function loadSave(storage, now) {
-        var raw = null;
+
+      // save_backup 留给版本迁移失败时的原始数据，正常写档不可覆盖它。
+      var LAST_GOOD_KEY = SAVE_KEY + "_last_good";
+      function readWithRetry(storage, key) {
         try {
-          raw = storage.get(SAVE_KEY);
+          return storage.get(key);
         } catch (_unused) {
-          raw = null;
+          return storage.get(key);
         }
-        if (raw === null || raw === undefined) return {
-          save: defaultSave(now),
-          status: 'default'
-        };
-        var version = isObject(raw) ? raw.version : undefined;
-        if (version !== 1) {
+      }
+      function snapshot(storage, now) {
+        var raw = readWithRetry(storage, LAST_GOOD_KEY);
+        if (!isObject(raw) || raw.version !== 1 || !isObject(raw.progress) || !isObject(raw.stamina) || !isObject(raw.wallet)) {
+          return null;
+        }
+        return hydrateSave(raw, now);
+      }
+
+      /** 无法确认主档内容时，即使能从快照进入游戏也必须保留原档。 */
+      function loadSave(storage, now) {
+        var raw;
+        try {
+          raw = readWithRetry(storage, SAVE_KEY);
+        } catch (_unused2) {
           try {
-            storage.set(SAVE_BACKUP_KEY, raw);
-          } catch (_unused2) {
-            /* 备份失败不阻塞 */
+            var _snapshot;
+            return {
+              save: (_snapshot = snapshot(storage, now)) != null ? _snapshot : defaultSave(now),
+              status: 'read-failed'
+            };
+          } catch (_unused3) {
+            return {
+              save: defaultSave(now),
+              status: 'read-failed'
+            };
           }
+        }
+        var version = isObject(raw) ? raw.version : undefined;
+        if (version === 1 && isObject(raw) && isObject(raw.progress) && isObject(raw.stamina)) {
+          return {
+            save: hydrateSave(raw, now),
+            status: 'loaded'
+          };
+        }
+        try {
+          if (typeof version !== 'number' || version === 1) {
+            var recovered = snapshot(storage, now);
+            if (recovered) return {
+              save: recovered,
+              status: 'recovered'
+            };
+            if (raw == null) return {
+              save: defaultSave(now),
+              status: 'default'
+            };
+            if (version === 1) return {
+              save: hydrateSave(raw, now),
+              status: 'loaded'
+            };
+          }
+          storage.set(SAVE_BACKUP_KEY, raw);
+          storage.flush();
           return {
             save: defaultSave(now),
             status: 'reset-unknown-version'
           };
+        } catch (_unused4) {
+          // 快照不可读或未知版本无法备份时，不能拿默认档覆盖现有数据。
+          return {
+            save: defaultSave(now),
+            status: 'read-failed'
+          };
         }
-        return {
-          save: hydrateSave(raw, now),
-          status: 'loaded'
-        };
       }
       /**
        * 写档失败降级阶梯（§12.4）：
@@ -8417,13 +9381,26 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
           try {
             storage.set(SAVE_KEY, attempt.payload);
             storage.flush();
-            return {
-              ok: true,
-              degrade: attempt.degrade
-            };
-          } catch (_unused3) {
-            // 继续降级
+          } catch (_unused5) {
+            continue;
           }
+          if (attempt.degrade === 'none') {
+            try {
+              storage.set(LAST_GOOD_KEY, save);
+              storage.flush();
+            } catch (_unused6) {
+              // 主档已经成功，快照写失败不能触发主档降级。
+              return {
+                ok: true,
+                degrade: 'none',
+                snapshotPending: true
+              };
+            }
+          }
+          return {
+            ok: true,
+            degrade: attempt.degrade
+          };
         }
         return {
           ok: false,
@@ -8433,11 +9410,11 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
 
       /** 清进度：删除 §11.6 全部 key（仅本地）。 */
       function resetSave(storage) {
-        for (var _i4 = 0, _arr = [SAVE_KEY, SAVE_BACKUP_KEY, TELEMETRY_KEY, GUIDE_FLAGS_KEY]; _i4 < _arr.length; _i4++) {
+        for (var _i4 = 0, _arr = [LAST_GOOD_KEY, SAVE_KEY, SAVE_BACKUP_KEY, TELEMETRY_KEY, GUIDE_FLAGS_KEY]; _i4 < _arr.length; _i4++) {
           var key = _arr[_i4];
           try {
             storage.remove(key);
-          } catch (_unused4) {
+          } catch (_unused7) {
             /* 忽略 */
           }
         }
@@ -8447,200 +9424,66 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
   };
 });
 
-System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './style.ts', './animalArt.ts', './theme.ts', './BoardView.ts'], function (exports) {
-  var _extends, _createForOfIteratorHelperLoose, cclegacy, Node, UITransform, Sprite, UIOpacity, fullRect, centerButton, resultRect, newLayer, addGraphics, makeButton, LabelPool, fillRound, drawPanel, fillGradient, strokeRound, bottomLeft, colorOf, drawStar, drawShadow, animalArtFrame, artMetaOf, withAlpha, mix, emojiOf;
+System.register("chunks:///_virtual/ScreenPainter.ts", ['cc', './nodes.ts', './style.ts', './animalArt.ts', './theme.ts'], function (exports) {
+  var cclegacy, Node, UITransform, Sprite, newLayer, addGraphics, makeButton, drawPanel, fillGradient, strokeRound, fillRound, bottomLeft, colorOf, drawStar, artMetaOf, animalArtFrame, withAlpha, mix;
   return {
     setters: [function (module) {
-      _extends = module.extends;
-      _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
-    }, function (module) {
       cclegacy = module.cclegacy;
       Node = module.Node;
       UITransform = module.UITransform;
       Sprite = module.Sprite;
-      UIOpacity = module.UIOpacity;
-    }, function (module) {
-      fullRect = module.fullRect;
-      centerButton = module.centerButton;
-      resultRect = module.resultRect;
     }, function (module) {
       newLayer = module.newLayer;
       addGraphics = module.addGraphics;
       makeButton = module.makeButton;
-      LabelPool = module.LabelPool;
     }, function (module) {
-      fillRound = module.fillRound;
       drawPanel = module.drawPanel;
       fillGradient = module.fillGradient;
       strokeRound = module.strokeRound;
+      fillRound = module.fillRound;
       bottomLeft = module.bottomLeft;
       colorOf = module.colorOf;
       drawStar = module.drawStar;
-      drawShadow = module.drawShadow;
     }, function (module) {
-      animalArtFrame = module.animalArtFrame;
       artMetaOf = module.artMetaOf;
+      animalArtFrame = module.animalArtFrame;
     }, function (module) {
       withAlpha = module.withAlpha;
       mix = module.mix;
-    }, function (module) {
-      emojiOf = module.emojiOf;
     }],
     execute: function () {
-      cclegacy._RF.push({}, "edb04micpxBy7+4+kgnYAG3", "ScreenView", undefined);
-
-      /** 首页体力广告入口：可见 / 可点 / 主文案 / 副文案（广告不可用时说明恢复时间）。 */
-
-      var ENTER_MS = 220;
-      var ENTER_RISE = 18;
-      var ScreenView = exports('ScreenView', /*#__PURE__*/function () {
-        function ScreenView(parent, visibleWidth, visibleHeight, callbacks) {
-          this.root = void 0;
+      cclegacy._RF.push({}, "49cafb5dY1EK7r+bNewTFtc", "ScreenPainter", undefined);
+      var ScreenPainter = exports('ScreenPainter', /*#__PURE__*/function () {
+        function ScreenPainter(content, graphics, labels, visibleWidth, visibleHeight, callbacks) {
           this.content = void 0;
           this.graphics = void 0;
-          this.topGraphics = void 0;
           this.labels = void 0;
-          this.topLabels = void 0;
-          this.decor = null;
-          this.fade = void 0;
-          this.callbacks = void 0;
           this.visibleWidth = void 0;
           this.visibleHeight = void 0;
-          this.signature = '';
-          this.confirmReset = false;
-          this.data = null;
-          this.entering = false;
-          this.enterElapsed = 0;
-          this.lastScreen = null;
-          /** 上一次渲染的体力广告副文案：倒计时每秒变化，原地改 Label，不重建整屏按钮。 */
-          this.staminaAdHint = '';
+          this.callbacks = void 0;
+          this.decor = null;
+          this.content = content;
+          this.graphics = graphics;
+          this.labels = labels;
           this.visibleWidth = visibleWidth;
           this.visibleHeight = visibleHeight;
           this.callbacks = callbacks;
-          this.root = newLayer('ScreenLayer', parent, visibleWidth, visibleHeight);
-          this.graphics = addGraphics(this.root);
-          this.labels = new LabelPool(this.root, visibleHeight);
-          this.content = newLayer('ScreenContent', this.root, visibleWidth, visibleHeight);
-          this.fade = this.content.addComponent(UIOpacity);
-          this.fade.opacity = 255;
-          var top = newLayer('ScreenTop', this.root, visibleWidth, visibleHeight);
-          this.topGraphics = addGraphics(top);
-          this.topLabels = new LabelPool(top, visibleHeight);
         }
-        var _proto = ScreenView.prototype;
-        _proto.render = function render(data) {
-          var _data$currentLevelId, _data$toast;
-          this.data = data;
-          var signature = [data.screen, data.stamina, data.leaves, data.totalStars, (_data$currentLevelId = data.currentLevelId) != null ? _data$currentLevelId : '', data.result ? "" + resultKey(data.result) : '', data.staminaAd.visible ? '1' : '0', data.staminaAd.enabled ? '1' : '0', data.staminaAd.label, data.canDoubleAd ? '1' : '0', (_data$toast = data.toast) != null ? _data$toast : '', data.adsBusy ? '1' : '0', data.equippedSkinId, data.settings.music ? 'm1' : 'm0', data.settings.sfx ? 's1' : 's0', data.settings.haptics ? 'h1' : 'h0', this.confirmReset ? 'c1' : 'c0', data.collected.length].join('|');
-          if (signature === this.signature) {
-            this.patchStaminaAdHint(data);
-            return;
-          }
-          this.signature = signature;
-          this.rebuild(data);
-        }
-
-        /** 由 GameEntry.update 驱动：结算/菜单弹层的入场淡入 + 上浮（约 220ms）。 */;
-        _proto.tick = function tick(dtSeconds) {
-          if (!this.entering) return;
-          this.enterElapsed += dtSeconds * 1000;
-          var t = Math.min(1, this.enterElapsed / ENTER_MS);
-          var eased = 1 - (1 - t) * (1 - t) * (1 - t);
-          this.fade.opacity = Math.round(255 * eased);
-          this.content.setPosition(0, -ENTER_RISE * (1 - eased));
-          if (t >= 1) {
-            this.entering = false;
-            this.fade.opacity = 255;
-            this.content.setPosition(0, 0);
-          }
-        };
-        _proto.rebuild = function rebuild(data) {
+        var _proto = ScreenPainter.prototype;
+        _proto.clear = function clear() {
           this.graphics.clear();
-          this.topGraphics.clear();
           this.content.destroyAllChildren();
           this.decor = null;
           this.labels.hideFrom(0);
-          this.topLabels.hideFrom(0);
-          this.staminaAdHint = data.staminaAd.hint;
-          this.entering = false;
-          this.fade.opacity = 255;
-          this.content.setPosition(0, 0);
-          if (data.screen === 'Playing') {
-            this.lastScreen = 'Playing';
-            if (data.toast) this.toast(data);
-            if (data.adsBusy) this.renderAdsBusy(data);
-            return;
-          }
-
-          // 只有「压在玩法画面上的弹层」才加遮罩；Home/选关/图鉴/皮肤是整屏页面，不压暗自己
-          if (data.screen === 'Result' || data.screen === 'Paused' || data.screen === 'Settings') {
-            fillRound(this.graphics, fullRect(data.layout), this.visibleHeight, data.palette.overlay, 255, 0);
-          }
-          switch (data.screen) {
-            case 'Home':
-              this.renderHome(data);
-              break;
-            case 'LevelSelect':
-              this.renderLevelSelect(data);
-              break;
-            case 'Result':
-              this.renderResult(data);
-              break;
-            case 'Paused':
-              this.renderPaused(data);
-              break;
-            case 'Gallery':
-              this.renderGallery(data);
-              break;
-            case 'SkinShop':
-              this.renderSkins(data);
-              break;
-            case 'Settings':
-              this.renderSettings(data);
-              break;
-          }
-          if (data.adsBusy) this.renderAdsBusy(data);
-          if (data.toast) this.toast(data);
-
-          // 入场：淡入 + 轻微上浮（只在切换界面时播，不因为 toast/数值刷新而重播）
-          if (this.lastScreen !== data.screen) {
-            this.entering = true;
-            this.enterElapsed = 0;
-            this.fade.opacity = 0;
-            this.content.setPosition(0, -ENTER_RISE);
-          }
-          this.lastScreen = data.screen;
-        }
-
-        /** 只刷新"体力 x:xx 后恢复"这一行；按钮节点保持不动，避免每秒重建时吞掉点击。 */;
-        _proto.patchStaminaAdHint = function patchStaminaAdHint(data) {
-          if (data.screen !== 'Home' || !data.staminaAd.visible || data.staminaAd.enabled) return;
-          if (data.staminaAd.hint === this.staminaAdHint) return;
-          this.staminaAdHint = data.staminaAd.hint;
-          var rect = this.staminaAdRect(this.homePanel(data));
-          this.labels.place(8, {
-            x: rect.x,
-            y: rect.y + 42,
-            width: rect.width,
-            height: 30
-          }, data.staminaAd.hint, {
-            fontSize: 20,
-            color: data.palette.muted,
-            visibleHeight: this.visibleHeight
-          });
-        }
-
-        // ---------------------------------------------------------------- 基础样式
-        ;
-
+        };
         _proto.panel = function panel(rect, data) {
           drawPanel(this.graphics, rect, this.visibleHeight, {
             radius: 32,
             top: data.palette.panelTop,
             bottom: data.palette.panelBottom,
             shadow: data.palette.shadow,
-            shadowAlpha: 0.38,
-            shadowOffset: 18,
+            shadowAlpha: 0.15,
+            shadowOffset: 10,
             border: data.palette.border,
             highlight: data.palette.highlight
           });
@@ -8695,7 +9538,7 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
           var count = 3;
           for (var i = 0; i < count; i++) {
             var filled = i < stars;
-            drawStar(g, cx + (i - (count - 1) / 2) * spacing, cy, radius, filled, filled ? data.palette.accent : withAlpha(data.palette.muted, 0.55), Math.max(1.5, radius * 0.16));
+            drawStar(g, cx + (i - (count - 1) / 2) * spacing, cy, radius, filled, filled ? '#f4ac3e' : withAlpha(data.palette.muted, 0.55), Math.max(1.5, radius * 0.16));
           }
         };
         _proto.button = function button(rect, text, callback, data, variant, fontSize, outline) {
@@ -8728,566 +9571,218 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
             lip: style.lip,
             textColor: style.textColor,
             fontSize: fontSize,
-            radius: rect.height >= 90 ? 22 : 16,
+            radius: Math.min(rect.height * 0.4, 44),
             outline: outline
           });
         }
 
-        // ---------------------------------------------------------------- 各屏
-        ;
-
-        _proto.renderHome = function renderHome(data) {
-          var _this = this,
-            _data$currentLevelId2;
-          var t = function t(key, params) {
-            return data.textOf(key, params);
-          };
-          // 面板高度跟着按钮数量走：AD01 未配置时不留尴尬的空档
-          var footerY = 640 + 92 + (data.staminaAd.visible ? 12 + 80 : 0) + 24;
-          var panel = this.homePanel(data);
-          this.panel(panel, data);
-          this.labels.place(0, {
-            x: panel.x,
-            y: panel.y + 34,
-            width: panel.width,
-            height: 78
-          }, t('app.title'), {
-            fontSize: 58,
-            color: data.palette.text,
-            shadow: data.palette.isDark,
-            visibleHeight: this.visibleHeight
-          });
-
-          // 三条数值胶囊：体力 / 叶片 / 星级
-          var stats = [{
-            name: t('hud.stamina'),
-            value: String(data.stamina)
-          }, {
-            name: t('hud.leaves'),
-            value: String(data.leaves)
-          }, {
-            name: t('result.stars'),
-            value: String(data.totalStars)
-          }];
-          var pillW = 168;
-          var gap = 12;
-          var pillsW = stats.length * pillW + (stats.length - 1) * gap;
-          var statsY = panel.y + 140;
-          stats.forEach(function (stat, i) {
-            var rect = {
-              x: panel.x + (panel.width - pillsW) / 2 + i * (pillW + gap),
-              y: statsY,
-              width: pillW,
-              height: 112
-            };
-            _this.card(rect, data, 22);
-            _this.labels.place(1 + i * 2, {
-              x: rect.x,
-              y: rect.y + 10,
-              width: rect.width,
-              height: 58
-            }, stat.value, {
-              fontSize: 42,
-              color: data.palette.text,
-              visibleHeight: _this.visibleHeight
-            });
-            _this.labels.place(2 + i * 2, {
-              x: rect.x,
-              y: rect.y + 66,
-              width: rect.width,
-              height: 34
-            }, stat.name, {
-              fontSize: 20,
-              color: data.palette.muted,
-              visibleHeight: _this.visibleHeight
-            });
-          });
-          var nextLevel = (_data$currentLevelId2 = data.currentLevelId) != null ? _data$currentLevelId2 : firstUnlocked(data);
-          var buttonW = 460;
-          this.button(centerButton(panel, buttonW, 104, 300), t('home.start'), function () {
-            if (nextLevel) _this.callbacks.onStartLevel(nextLevel);else _this.callbacks.onOpenLevels();
-          }, data, 'primary', 34);
-          this.button(centerButton(panel, buttonW, 92, 424), t('home.levels'), this.callbacks.onOpenLevels, data, 'secondary', 30);
-          this.button(centerButton(panel, buttonW, 92, 532), t('home.gallery'), this.callbacks.onOpenGallery, data, 'secondary', 30);
-          this.button(centerButton(panel, buttonW, 92, 640), t('home.skins'), this.callbacks.onOpenSkins, data, 'secondary', 30);
-          if (data.staminaAd.visible) this.renderStaminaAd(panel, data);
-          this.button(centerButton(panel, 380, 64, footerY), t('settings.title'), this.callbacks.onOpenSettings, data, 'ghost', 24);
-        }
-
-        /**
-         * 体力广告行：可展示 → 正常按钮；额度用尽/不可用 → 置灰卡片 + 恢复倒计时。
-         * 关键点：**不隐藏入口**。隐藏后玩家只看到"体力不足，看广告可 +3"却没有广告可看。
-         */;
-        _proto.renderStaminaAd = function renderStaminaAd(panel, data) {
-          var rect = this.staminaAdRect(panel);
-          if (data.staminaAd.enabled) {
-            this.button(rect, data.staminaAd.label, this.callbacks.onWatchStaminaAd, data, 'secondary', 26);
-            return;
-          }
-          // 置灰入口：点击仍然给出准确原因（由 GameEntry 弹 toast），不做假死按钮
-          this.well(rect, data, 18);
-          this.hitArea(rect, this.callbacks.onWatchStaminaAd);
-          this.labels.place(7, {
-            x: rect.x,
-            y: rect.y + 8,
-            width: rect.width,
-            height: 36
-          }, data.staminaAd.label, {
-            fontSize: 24,
-            color: data.palette.muted,
-            visibleHeight: this.visibleHeight
-          });
-          if (data.staminaAd.hint) {
-            this.labels.place(8, {
-              x: rect.x,
-              y: rect.y + 42,
-              width: rect.width,
-              height: 30
-            }, data.staminaAd.hint, {
-              fontSize: 20,
-              color: data.palette.muted,
-              visibleHeight: this.visibleHeight
-            });
-          }
+        /** 图鉴格子里的动物贴图；没有美术时返回 false，调用方回退 emoji。 */;
+        _proto.drawAnimalArt = function drawAnimalArt(rect, animalId) {
+          var meta = artMetaOf(animalId);
+          var frame = meta ? animalArtFrame(animalId) : null;
+          if (!meta || !frame) return false;
+          var cellSize = Math.min((rect.width - 8) / meta.cols, (rect.height - 8) / meta.rows);
+          var width = cellSize * meta.cols;
+          var height = cellSize * meta.rows;
+          this.picture(animalId, {
+            x: rect.x + (rect.width - width) / 2,
+            y: rect.y + (rect.height - height) / 2,
+            width: width,
+            height: height
+          }, frame);
+          return true;
         };
-        _proto.homePanel = function homePanel(data) {
-          var footerY = 640 + 92 + (data.staminaAd.visible ? 12 + 80 : 0) + 24;
-          return _extends({}, resultRect(data.layout), {
-            y: 170,
-            height: footerY + 64 + 44
-          });
-        };
-        _proto.staminaAdRect = function staminaAdRect(panel) {
-          return centerButton(panel, 460, 80, 640 + 92 + 12);
-        }
-
-        /** 透明点击区：置灰入口也要能点出原因提示。 */;
-        _proto.hitArea = function hitArea(rect, onClick) {
-          var node = new Node('hit-area');
+        _proto.picture = function picture(id, rect, frame) {
+          var width = rect.width,
+            height = rect.height;
+          var node = new Node(id);
           var transform = node.addComponent(UITransform);
-          transform.setAnchorPoint(0, 0);
-          transform.setContentSize(rect.width, rect.height);
-          var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
-          node.setPosition(pos.x, pos.y);
-          node.on(Node.EventType.TOUCH_END, onClick, node);
+          transform.setAnchorPoint(0.5, 0.5);
+          transform.setContentSize(width, height);
+          node.setPosition(rect.x + rect.width / 2, this.visibleHeight - (rect.y + rect.height / 2));
           this.content.addChild(node);
+          var sprite = node.addComponent(Sprite);
+          sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+          sprite.trim = false;
+          sprite.spriteFrame = frame;
         };
-        _proto.renderLevelSelect = function renderLevelSelect(data) {
-          var _this2 = this;
-          var panel = {
-            x: data.layout.offsetX + 30,
-            y: 160,
-            width: 690,
-            height: 1000
-          };
-          this.panel(panel, data);
-          this.labels.place(0, {
-            x: panel.x,
-            y: panel.y + 22,
-            width: panel.width,
-            height: 64
-          }, data.textOf('levelSelect.title'), {
-            fontSize: 44,
-            color: data.palette.text,
-            shadow: data.palette.isDark,
-            visibleHeight: this.visibleHeight
-          });
-          var cols = 5;
-          var cellW = (panel.width - 60) / cols;
-          var cellH = 112;
-          data.levelIds.forEach(function (levelId, i) {
-            var row = Math.floor(i / cols);
-            var col = i % cols;
-            var rect = {
-              x: panel.x + 30 + col * cellW + 5,
-              y: panel.y + 104 + row * (cellH + 10),
-              width: cellW - 10,
-              height: cellH
-            };
-            var unlocked = data.isUnlocked(levelId);
-            var stars = data.starsOf(levelId);
-            var isCurrent = data.currentLevelId === levelId;
-            _this2.button(rect, '', function () {
-              return _this2.callbacks.onStartLevel(levelId);
-            }, data, unlocked ? 'secondary' : 'ghost', 34, isCurrent ? data.palette.accent : undefined);
-            _this2.labels.place(1 + i, {
-              x: rect.x,
-              y: rect.y + 14,
-              width: rect.width,
-              height: 48
-            }, levelId.replace('L', ''), {
-              fontSize: 34,
-              color: unlocked ? data.palette.text : withAlpha(data.palette.text, 0.55),
-              visibleHeight: _this2.visibleHeight
-            });
-            _this2.drawStars({
-              x: rect.x,
-              y: rect.y + 66,
-              width: rect.width,
-              height: 34
-            }, unlocked ? stars : 0, unlocked ? 11 : 9, unlocked ? 26 : 20, data);
-          });
-          this.button({
-            x: panel.x + 30,
-            y: panel.y + panel.height - 96,
-            width: panel.width - 60,
-            height: 80
-          }, data.textOf('common.close'), this.callbacks.onHome, data, 'ghost', 28);
-          this.labels.hideFrom(1 + data.levelIds.length);
+        return ScreenPainter;
+      }());
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/ScreenView.ts", ['cc', './layout.ts', './nodes.ts', './style.ts', './ScreenPainter.ts', './HomeScreen.ts', './LevelSelectScreen.ts', './ResultScreen.ts', './PauseScreen.ts', './GalleryScreen.ts', './SkinShopScreen.ts', './SettingsScreen.ts'], function (exports) {
+  var cclegacy, UIOpacity, fullRect, newLayer, addGraphics, LabelPool, fillRound, drawPanel, drawShadow, strokeRound, ScreenPainter, patchStaminaAdHint, renderHome, renderLevelSelect, renderResult, renderPaused, renderGallery, renderSkins, renderSettings;
+  return {
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+      UIOpacity = module.UIOpacity;
+    }, function (module) {
+      fullRect = module.fullRect;
+    }, function (module) {
+      newLayer = module.newLayer;
+      addGraphics = module.addGraphics;
+      LabelPool = module.LabelPool;
+    }, function (module) {
+      fillRound = module.fillRound;
+      drawPanel = module.drawPanel;
+      drawShadow = module.drawShadow;
+      strokeRound = module.strokeRound;
+    }, function (module) {
+      ScreenPainter = module.ScreenPainter;
+    }, function (module) {
+      patchStaminaAdHint = module.patchStaminaAdHint;
+      renderHome = module.renderHome;
+    }, function (module) {
+      renderLevelSelect = module.renderLevelSelect;
+    }, function (module) {
+      renderResult = module.renderResult;
+    }, function (module) {
+      renderPaused = module.renderPaused;
+    }, function (module) {
+      renderGallery = module.renderGallery;
+    }, function (module) {
+      renderSkins = module.renderSkins;
+    }, function (module) {
+      renderSettings = module.renderSettings;
+    }],
+    execute: function () {
+      cclegacy._RF.push({}, "edb04micpxBy7+4+kgnYAG3", "ScreenView", undefined);
+
+      /** 首页体力广告入口：可见 / 可点 / 主文案 / 副文案（广告不可用时说明恢复时间）。 */
+
+      var ENTER_MS = 220;
+      var ENTER_RISE = 18;
+      var ScreenView = exports('ScreenView', /*#__PURE__*/function () {
+        function ScreenView(parent, visibleWidth, visibleHeight, callbacks) {
+          this.root = void 0;
+          this.content = void 0;
+          this.topGraphics = void 0;
+          this.topLabels = void 0;
+          this.ui = void 0;
+          this.fade = void 0;
+          this.visibleHeight = void 0;
+          this.signature = '';
+          this.confirmReset = false;
+          this.data = null;
+          this.entering = false;
+          this.enterElapsed = 0;
+          this.lastScreen = null;
+          /** 上一次渲染的体力广告副文案：倒计时每秒变化，原地改 Label，不重建整屏按钮。 */
+          this.staminaAdHint = '';
+          this.visibleHeight = visibleHeight;
+          this.root = newLayer('ScreenLayer', parent, visibleWidth, visibleHeight);
+          var graphics = addGraphics(this.root);
+          var labels = new LabelPool(this.root, visibleHeight);
+          this.content = newLayer('ScreenContent', this.root, visibleWidth, visibleHeight);
+          this.ui = new ScreenPainter(this.content, graphics, labels, visibleWidth, visibleHeight, callbacks);
+          this.fade = this.content.addComponent(UIOpacity);
+          this.fade.opacity = 255;
+          var top = newLayer('ScreenTop', this.root, visibleWidth, visibleHeight);
+          this.topGraphics = addGraphics(top);
+          this.topLabels = new LabelPool(top, visibleHeight);
+        }
+        var _proto = ScreenView.prototype;
+        _proto.invalidateArt = function invalidateArt() {
+          this.signature = '';
         };
-        _proto.renderResult = function renderResult(data) {
-          var panel = resultRect(data.layout);
-          this.panel(panel, data);
-          var result = data.result;
-          var t = data.textOf;
-          if (!result) {
-            this.button(centerButton(panel, 400, 88, panel.height / 2), t('common.close'), this.callbacks.onHome, data, 'secondary');
+        _proto.render = function render(data) {
+          var _data$currentLevelId, _data$toast;
+          this.data = data;
+          var signature = [data.screen, data.stamina, data.leaves, data.totalStars, (_data$currentLevelId = data.currentLevelId) != null ? _data$currentLevelId : '', data.result ? "" + resultKey(data.result) : '', data.staminaAd.visible ? '1' : '0', data.staminaAd.enabled ? '1' : '0', data.staminaAd.label, data.canDoubleAd ? '1' : '0', (_data$toast = data.toast) != null ? _data$toast : '', data.adsBusy ? '1' : '0', data.equippedSkinId, data.settings.music ? 'm1' : 'm0', data.settings.sfx ? 's1' : 's0', data.settings.haptics ? 'h1' : 'h0', this.confirmReset ? 'c1' : 'c0', data.collected.length].join('|');
+          if (signature === this.signature) {
+            if (data.staminaAd.hint !== this.staminaAdHint) {
+              this.staminaAdHint = data.staminaAd.hint;
+              patchStaminaAdHint(this.ui, data);
+            }
             return;
           }
-          var won = result.outcome === 'won';
-          this.labels.place(0, {
-            x: panel.x,
-            y: panel.y + 30,
-            width: panel.width,
-            height: 74
-          }, won ? t('result.winTitle') : t('result.loseTitle'), {
-            fontSize: 52,
-            color: data.palette.text,
-            shadow: data.palette.isDark,
-            visibleHeight: this.visibleHeight
-          });
-          if (won) {
-            this.drawStars({
-              x: panel.x,
-              y: panel.y + 112,
-              width: panel.width,
-              height: 92
-            }, result.stars, 30, 78, data);
+          this.signature = signature;
+          this.rebuild(data);
+        }
+
+        /** 由 GameEntry.update 驱动：结算/菜单弹层的入场淡入 + 上浮（约 220ms）。 */;
+        _proto.tick = function tick(dtSeconds) {
+          if (!this.entering) return;
+          this.enterElapsed += dtSeconds * 1000;
+          var t = Math.min(1, this.enterElapsed / ENTER_MS);
+          var eased = 1 - (1 - t) * (1 - t) * (1 - t);
+          this.fade.opacity = Math.round(255 * eased);
+          this.content.setPosition(0, -ENTER_RISE * (1 - eased));
+          if (t >= 1) {
+            this.entering = false;
+            this.fade.opacity = 255;
+            this.content.setPosition(0, 0);
           }
-          var pill = {
-            x: panel.x + 120,
-            y: panel.y + 220,
-            width: panel.width - 240,
-            height: 62
-          };
-          this.card(pill, data, 33);
-          this.labels.place(2, pill, t('result.leaves') + " +" + result.leaves + "    " + t('hud.leaves') + " " + data.leaves, {
-            fontSize: 28,
-            color: data.palette.text,
-            visibleHeight: this.visibleHeight
-          });
-          var offset = 306;
-          var step = 92;
-          if (data.canDoubleAd) {
-            this.button(centerButton(panel, 460, 80, offset), t('result.double'), this.callbacks.onDoubleAd, data, 'secondary', 26);
-            offset += step;
-          } else if (result.doubled) {
-            this.labels.place(3, {
-              x: panel.x,
-              y: panel.y + offset,
-              width: panel.width,
-              height: 56
-            }, t('result.doubled'), {
-              fontSize: 26,
-              color: data.palette.success,
-              visibleHeight: this.visibleHeight
-            });
-            offset += 64;
-          }
-          if (won) {
-            this.button(centerButton(panel, 460, 80, offset), t('result.next'), this.callbacks.onNextLevel, data, 'primary', 32);
-            offset += step;
-          }
-          this.button(centerButton(panel, 460, 80, offset), t('result.replay'), this.callbacks.onReplay, data, 'secondary', 30);
-          offset += step;
-          this.button(centerButton(panel, 460, 80, offset), t('result.home'), this.callbacks.onHome, data, 'ghost', 30);
         };
-        _proto.renderPaused = function renderPaused(data) {
-          var panel = _extends({}, resultRect(data.layout), {
-            y: 250,
-            height: 570
-          });
-          this.panel(panel, data);
-          this.labels.place(0, {
-            x: panel.x,
-            y: panel.y + 40,
-            width: panel.width,
-            height: 78
-          }, data.textOf('pause.title'), {
-            fontSize: 50,
-            color: data.palette.text,
-            shadow: data.palette.isDark,
-            visibleHeight: this.visibleHeight
-          });
-          this.button(centerButton(panel, 420, 88, 176), data.textOf('pause.resume'), this.callbacks.onResume, data, 'primary', 32);
-          this.button(centerButton(panel, 420, 88, 284), data.textOf('pause.restart'), this.callbacks.onRestart, data, 'secondary', 28);
-          this.button(centerButton(panel, 420, 88, 392), data.textOf('pause.quit'), this.callbacks.onHome, data, 'ghost', 26);
-        };
-        _proto.renderGallery = function renderGallery(data) {
-          var _this3 = this;
-          var rows = Math.max(1, Math.ceil(data.animals.length / 4));
-          var panel = _extends({}, resultRect(data.layout), {
-            y: 200,
-            height: 152 + rows * 134 + 110
-          });
-          this.panel(panel, data);
-          this.labels.place(0, {
-            x: panel.x,
-            y: panel.y + 26,
-            width: panel.width,
-            height: 64
-          }, data.textOf('gallery.title'), {
-            fontSize: 44,
-            color: data.palette.text,
-            shadow: data.palette.isDark,
-            visibleHeight: this.visibleHeight
-          });
-          this.labels.place(1, {
-            x: panel.x,
-            y: panel.y + 92,
-            width: panel.width,
-            height: 40
-          }, data.textOf('gallery.progress', {
-            done: data.collected.length,
-            total: data.animals.length
-          }), {
-            fontSize: 24,
-            color: data.palette.muted,
-            visibleHeight: this.visibleHeight
-          });
-          var cols = 4;
-          var cellW = (panel.width - 60) / cols;
-          var cellH = 126;
-          data.animals.forEach(function (animal, i) {
-            var collected = data.collected.includes(animal.id);
-            var row = Math.floor(i / cols);
-            var col = i % cols;
-            var rect = {
-              x: panel.x + 30 + col * cellW + 5,
-              y: panel.y + 152 + row * (cellH + 8),
-              width: cellW - 10,
-              height: cellH
-            };
-            _this3.well(rect, data, 20);
-            var artRect = {
-              x: rect.x,
-              y: rect.y + 8,
-              width: rect.width,
-              height: 68
-            };
-            if (!(collected && _this3.drawAnimalArt(artRect, animal.id))) {
-              var emoji = collected ? emojiOf(animal.id) : '❔';
-              _this3.labels.place(2 + i * 2, {
-                x: rect.x,
-                y: rect.y + 12,
-                width: rect.width,
-                height: 62
-              }, emoji, {
-                fontSize: 44,
-                visibleHeight: _this3.visibleHeight
+        _proto.rebuild = function rebuild(data) {
+          var _this = this;
+          this.ui.clear();
+          this.topGraphics.clear();
+          this.topLabels.hideFrom(0);
+          this.staminaAdHint = data.staminaAd.hint;
+          this.entering = false;
+          this.fade.opacity = 255;
+          this.content.setPosition(0, 0);
+          if (data.screen === 'Playing') {
+            this.lastScreen = 'Playing';
+            if (data.toast) this.toast(data);
+            if (data.adsBusy) this.renderAdsBusy(data);
+            return;
+          }
+
+          // 只有「压在玩法画面上的弹层」才加遮罩；Home/选关/图鉴/皮肤是整屏页面，不压暗自己
+          if (data.screen === 'Result' || data.screen === 'Paused' || data.screen === 'Settings') {
+            fillRound(this.ui.graphics, fullRect(data.layout), this.visibleHeight, data.palette.overlay, 255, 0);
+          }
+          switch (data.screen) {
+            case 'Home':
+              renderHome(this.ui, data);
+              break;
+            case 'LevelSelect':
+              renderLevelSelect(this.ui, data);
+              break;
+            case 'Result':
+              renderResult(this.ui, data);
+              break;
+            case 'Paused':
+              renderPaused(this.ui, data);
+              break;
+            case 'Gallery':
+              renderGallery(this.ui, data);
+              break;
+            case 'SkinShop':
+              renderSkins(this.ui, data);
+              break;
+            case 'Settings':
+              renderSettings(this.ui, data, this.confirmReset, function () {
+                return _this.requestReset();
               });
-            }
-            _this3.labels.place(3 + i * 2, {
-              x: rect.x,
-              y: rect.y + 82,
-              width: rect.width,
-              height: 38
-            }, collected ? animal.name : data.textOf('levelSelect.locked'), {
-              fontSize: 22,
-              color: collected ? data.palette.text : data.palette.muted,
-              visibleHeight: _this3.visibleHeight
-            });
-          });
-          this.button({
-            x: panel.x + 30,
-            y: panel.y + panel.height - 96,
-            width: panel.width - 60,
-            height: 80
-          }, data.textOf('common.close'), this.callbacks.onClose, data, 'ghost', 28);
+              break;
+          }
+          if (data.adsBusy) this.renderAdsBusy(data);
+          if (data.toast) this.toast(data);
+
+          // 入场：淡入 + 轻微上浮（只在切换界面时播，不因为 toast/数值刷新而重播）
+          if (this.lastScreen !== data.screen) {
+            this.entering = true;
+            this.enterElapsed = 0;
+            this.fade.opacity = 0;
+            this.content.setPosition(0, -ENTER_RISE);
+          }
+          this.lastScreen = data.screen;
         };
-        _proto.renderSkins = function renderSkins(data) {
-          var _this4 = this;
-          var panel = _extends({}, resultRect(data.layout), {
-            y: 250,
-            height: 108 + data.skins.length * 132 + 96 + 30
-          });
-          this.panel(panel, data);
-          this.labels.place(0, {
-            x: panel.x,
-            y: panel.y + 24,
-            width: panel.width,
-            height: 64
-          }, data.textOf('skin.title'), {
-            fontSize: 44,
-            color: data.palette.text,
-            shadow: data.palette.isDark,
-            visibleHeight: this.visibleHeight
-          });
-          data.skins.forEach(function (skin, i) {
-            var row = {
-              x: panel.x + 30,
-              y: panel.y + 108 + i * 132,
-              width: panel.width - 60,
-              height: 116
-            };
-            var state = data.skinRow(skin.id);
-            _this4.card(row, data, 20);
-            // 皮肤色卡：一眼看到这套配色
-            var swatch = {
-              x: row.x + 14,
-              y: row.y + 14,
-              width: 88,
-              height: row.height - 28
-            };
-            _this4.chip(swatch, skin.palette.board, 16);
-            _this4.chip({
-              x: swatch.x + 10,
-              y: swatch.y + 10,
-              width: 30,
-              height: 30
-            }, skin.palette.cell, 10);
-            _this4.chip({
-              x: swatch.x + 48,
-              y: swatch.y + 10,
-              width: 30,
-              height: 30
-            }, skin.palette.hole, 10);
-            _this4.chip({
-              x: swatch.x + 10,
-              y: swatch.y + 48,
-              width: 30,
-              height: 30
-            }, skin.palette.accent, 10);
-            _this4.labels.place(1 + i * 2, {
-              x: row.x + 116,
-              y: row.y + 14,
-              width: row.width - 330,
-              height: 44
-            }, "" + skin.name + (state.equipped ? " \xB7 " + data.textOf('skin.equipped') : ''), {
-              fontSize: 28,
-              color: data.palette.text,
-              align: 'left',
-              visibleHeight: _this4.visibleHeight
-            });
-            var actionRect = {
-              x: row.x + row.width - 208,
-              y: row.y + 18,
-              width: 190,
-              height: 80
-            };
-            if (state.unlocked) {
-              _this4.button(actionRect, data.textOf('skin.equipped'), function () {
-                return _this4.callbacks.onEquipSkin(skin.id);
-              }, data, 'primary', 24);
-            } else if (state.canWatchAd) {
-              _this4.button(actionRect, data.textOf('skin.unlockAd'), function () {
-                return _this4.callbacks.onUnlockSkinAd(skin.id);
-              }, data, 'secondary', 22);
-            } else {
-              _this4.labels.place(2 + i * 2, {
-                x: row.x + row.width - 220,
-                y: row.y + 34,
-                width: 200,
-                height: 48
-              }, data.textOf('skin.locked'), {
-                fontSize: 22,
-                color: data.palette.muted,
-                align: 'right',
-                visibleHeight: _this4.visibleHeight
-              });
-            }
-          });
-          this.button({
-            x: panel.x + 30,
-            y: panel.y + panel.height - 96,
-            width: panel.width - 60,
-            height: 80
-          }, data.textOf('common.close'), this.callbacks.onClose, data, 'ghost', 28);
-        };
-        _proto.renderSettings = function renderSettings(data) {
-          var _this5 = this;
-          var panel = _extends({}, resultRect(data.layout), {
-            y: 250,
-            height: 680
-          });
-          this.panel(panel, data);
-          this.labels.place(0, {
-            x: panel.x,
-            y: panel.y + 24,
-            width: panel.width,
-            height: 64
-          }, data.textOf('settings.title'), {
-            fontSize: 34,
-            color: data.palette.text,
-            shadow: data.palette.isDark,
-            visibleHeight: this.visibleHeight
-          });
-          var rows = [{
-            name: data.textOf('settings.music'),
-            value: data.settings.music,
-            cb: this.callbacks.onToggleMusic
-          }, {
-            name: data.textOf('settings.sfx'),
-            value: data.settings.sfx,
-            cb: this.callbacks.onToggleSfx
-          }, {
-            name: data.textOf('settings.haptics'),
-            value: data.settings.haptics,
-            cb: this.callbacks.onToggleHaptics
-          }];
-          rows.forEach(function (row, i) {
-            var rect = {
-              x: panel.x + 30,
-              y: panel.y + 110 + i * 104,
-              width: panel.width - 60,
-              height: 88
-            };
-            _this5.card(rect, data, 20);
-            _this5.labels.place(1 + i, {
-              x: rect.x + 24,
-              y: rect.y + 12,
-              width: rect.width - 220,
-              height: 64
-            }, row.name, {
-              fontSize: 30,
-              color: data.palette.text,
-              align: 'left',
-              visibleHeight: _this5.visibleHeight
-            });
-            _this5.button({
-              x: rect.x + rect.width - 172,
-              y: rect.y + 14,
-              width: 152,
-              height: 60
-            }, row.value ? 'ON' : 'OFF', row.cb, data, row.value ? 'primary' : 'ghost', 24);
-          });
-          this.button({
-            x: panel.x + 30,
-            y: panel.y + 110 + rows.length * 104 + 12,
-            width: panel.width - 60,
-            height: 76
-          }, this.confirmReset ? data.textOf('common.yes') : data.textOf('confirm.clearProgress'), function () {
-            if (_this5.confirmReset) {
-              _this5.confirmReset = false;
-              _this5.callbacks.onResetProgress();
-            } else {
-              _this5.confirmReset = true;
-              _this5.signature = '';
-              if (_this5.data) _this5.render(_this5.data);
-            }
-          }, data, 'danger', 24);
-          this.button({
-            x: panel.x + 30,
-            y: panel.y + 516,
-            width: panel.width - 60,
-            height: 60
-          }, data.textOf('settings.editor'), this.callbacks.onOpenLevelEditor, data, 'ghost', 24);
-          this.button({
-            x: panel.x + 30,
-            y: panel.y + panel.height - 90,
-            width: panel.width - 60,
-            height: 72
-          }, data.textOf('common.close'), this.callbacks.onClose, data, 'ghost', 28);
+        _proto.requestReset = function requestReset() {
+          if (this.confirmReset) {
+            this.confirmReset = false;
+            this.ui.callbacks.onResetProgress();
+          } else {
+            this.confirmReset = true;
+            this.signature = '';
+            if (this.data) this.render(this.data);
+          }
         };
         _proto.renderAdsBusy = function renderAdsBusy(data) {
           fillRound(this.topGraphics, fullRect(data.layout), this.visibleHeight, data.palette.overlay, 240, 0);
@@ -9347,40 +9842,11 @@ System.register("chunks:///_virtual/ScreenView.ts", ['./rollupPluginModLoBabelHe
             color: data.palette.text,
             visibleHeight: this.visibleHeight
           });
-        }
-
-        /** 图鉴格子里的动物贴图；没有美术时返回 false，调用方回退 emoji。 */;
-        _proto.drawAnimalArt = function drawAnimalArt(rect, animalId) {
-          var meta = artMetaOf(animalId);
-          var frame = meta ? animalArtFrame(animalId) : null;
-          if (!meta || !frame) return false;
-          var cellSize = Math.min((rect.width - 8) / meta.cols, (rect.height - 8) / meta.rows, 34);
-          var width = cellSize * meta.cols;
-          var height = cellSize * meta.rows;
-          var node = new Node("gallery-" + animalId);
-          var transform = node.addComponent(UITransform);
-          transform.setAnchorPoint(0.5, 0.5);
-          transform.setContentSize(width, height);
-          node.setPosition(rect.x + rect.width / 2, this.visibleHeight - (rect.y + rect.height / 2));
-          this.content.addChild(node);
-          var sprite = node.addComponent(Sprite);
-          sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-          sprite.trim = false;
-          sprite.spriteFrame = frame;
-          return true;
         };
         return ScreenView;
       }());
       function resultKey(result) {
         return result.levelId + ":" + result.outcome + ":" + result.stars + ":" + result.leaves + ":" + (result.doubled ? 1 : 0) + ":" + (result.canDoubleAd ? 1 : 0);
-      }
-      function firstUnlocked(data) {
-        var _data$levelIds$;
-        for (var _iterator = _createForOfIteratorHelperLoose(data.levelIds), _step; !(_step = _iterator()).done;) {
-          var _levelId = _step.value;
-          if (data.isUnlocked(_levelId) && data.starsOf(_levelId) === 0) return _levelId;
-        }
-        return (_data$levelIds$ = data.levelIds[0]) != null ? _data$levelIds$ : null;
       }
       cclegacy._RF.pop();
     }
@@ -9527,9 +9993,54 @@ System.register("chunks:///_virtual/session.ts", ['./rollupPluginModLoBabelHelpe
             ok: true,
             placement: placement
           };
+        };
+        _proto.canDrop = function canDrop(uid, rotation, anchor) {
+          var shape = this.shapes.get(uid);
+          return !!shape && canPlace(this.state, shape, rotation, anchor, this.placements.get(uid)) === null;
         }
 
-        /** R-2.6 / R-5.6 从网格拖起：入栈但不消耗撤销额度。 */;
+        /** 仅在松手时提交网格内移动，撤销一次即可回到原位。 */;
+        _proto.move = function move(uid, anchor) {
+          var before = this.placements.get(uid);
+          var shape = this.shapes.get(uid);
+          if (!before || !shape) return {
+            ok: false,
+            error: 'NOT_PLACED'
+          };
+          var rotation = before.rotation;
+          var error = canPlace(this.state, shape, rotation, anchor, before);
+          if (error) return {
+            ok: false,
+            error: error
+          };
+          if (before.anchor[0] === anchor[0] && before.anchor[1] === anchor[1]) {
+            return {
+              ok: true,
+              placement: before
+            };
+          }
+          var after = {
+            uid: uid,
+            rotation: rotation,
+            anchor: [anchor[0], anchor[1]]
+          };
+          removeCells(this.state, shape, rotation, before.anchor);
+          placeCells(this.state, shape, rotation, after.anchor);
+          this.placements.set(uid, after);
+          this.pushAction({
+            type: 'move',
+            uid: uid,
+            before: before,
+            after: after
+          });
+          this.assertInvariant();
+          return {
+            ok: true,
+            placement: after
+          };
+        }
+
+        /** R-2.6 / R-5.6 从网格拖回托盘：入栈但不消耗撤销额度。 */;
         _proto.lift = function lift(uid) {
           var placement = this.placements.get(uid);
           var shape = this.shapes.get(uid);
@@ -9684,7 +10195,7 @@ System.register("chunks:///_virtual/session.ts", ['./rollupPluginModLoBabelHelpe
             }
             return;
           }
-          // rotate
+          // rotate / move
           var before = action.before;
           var after = action.after;
           if (after) removeCells(this.state, shape, after.rotation, after.anchor);
@@ -9762,6 +10273,99 @@ System.register("chunks:///_virtual/session.ts", ['./rollupPluginModLoBabelHelpe
         }]);
         return Session;
       }());
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/SettingsScreen.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts'], function (exports) {
+  var _extends, cclegacy, resultRect;
+  return {
+    setters: [function (module) {
+      _extends = module.extends;
+    }, function (module) {
+      cclegacy = module.cclegacy;
+    }, function (module) {
+      resultRect = module.resultRect;
+    }],
+    execute: function () {
+      exports('renderSettings', renderSettings);
+      cclegacy._RF.push({}, "f551a2XeShMkpZBdDu5qpN+", "SettingsScreen", undefined);
+      function renderSettings(ui, data, confirmReset, onReset) {
+        var panel = _extends({}, resultRect(data.layout), {
+          y: 250,
+          height: 680
+        });
+        ui.panel(panel, data);
+        ui.labels.place(0, {
+          x: panel.x,
+          y: panel.y + 24,
+          width: panel.width,
+          height: 64
+        }, data.textOf('settings.title'), {
+          fontSize: 34,
+          color: data.palette.text,
+          shadow: data.palette.isDark,
+          visibleHeight: ui.visibleHeight
+        });
+        var rows = [{
+          name: data.textOf('settings.music'),
+          value: data.settings.music,
+          cb: ui.callbacks.onToggleMusic
+        }, {
+          name: data.textOf('settings.sfx'),
+          value: data.settings.sfx,
+          cb: ui.callbacks.onToggleSfx
+        }, {
+          name: data.textOf('settings.haptics'),
+          value: data.settings.haptics,
+          cb: ui.callbacks.onToggleHaptics
+        }];
+        rows.forEach(function (row, i) {
+          var rect = {
+            x: panel.x + 30,
+            y: panel.y + 110 + i * 104,
+            width: panel.width - 60,
+            height: 88
+          };
+          ui.card(rect, data, 20);
+          ui.labels.place(1 + i, {
+            x: rect.x + 24,
+            y: rect.y + 12,
+            width: rect.width - 220,
+            height: 64
+          }, row.name, {
+            fontSize: 30,
+            color: data.palette.text,
+            align: 'left',
+            visibleHeight: ui.visibleHeight
+          });
+          ui.button({
+            x: rect.x + rect.width - 172,
+            y: rect.y + 14,
+            width: 152,
+            height: 60
+          }, row.value ? 'ON' : 'OFF', row.cb, data, row.value ? 'primary' : 'ghost', 24);
+        });
+        ui.button({
+          x: panel.x + 30,
+          y: panel.y + 110 + rows.length * 104 + 12,
+          width: panel.width - 60,
+          height: 76
+        }, confirmReset ? data.textOf('common.yes') : data.textOf('confirm.clearProgress'), onReset, data, 'danger', 24);
+        ui.button({
+          x: panel.x + 30,
+          y: panel.y + 516,
+          width: panel.width - 60,
+          height: 60
+        }, data.textOf('settings.editor'), ui.callbacks.onOpenLevelEditor, data, 'ghost', 24);
+        ui.button({
+          x: panel.x + 30,
+          y: panel.y + panel.height - 90,
+          width: panel.width - 60,
+          height: 72
+        }, data.textOf('common.close'), ui.callbacks.onClose, data, 'ghost', 28);
+      }
       cclegacy._RF.pop();
     }
   };
@@ -9892,6 +10496,122 @@ System.register("chunks:///_virtual/shape.ts", ['./rollupPluginModLoBabelHelpers
           }
         }
         return cells;
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/SkinShopScreen.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts'], function (exports) {
+  var _extends, cclegacy, resultRect;
+  return {
+    setters: [function (module) {
+      _extends = module.extends;
+    }, function (module) {
+      cclegacy = module.cclegacy;
+    }, function (module) {
+      resultRect = module.resultRect;
+    }],
+    execute: function () {
+      exports('renderSkins', renderSkins);
+      cclegacy._RF.push({}, "68675mMYDdDlYMGiT8YMlqQ", "SkinShopScreen", undefined);
+      function renderSkins(ui, data) {
+        var panel = _extends({}, resultRect(data.layout), {
+          y: 250,
+          height: 108 + data.skins.length * 132 + 96 + 30
+        });
+        ui.panel(panel, data);
+        ui.labels.place(0, {
+          x: panel.x,
+          y: panel.y + 24,
+          width: panel.width,
+          height: 64
+        }, data.textOf('skin.title'), {
+          fontSize: 44,
+          color: data.palette.text,
+          shadow: data.palette.isDark,
+          visibleHeight: ui.visibleHeight
+        });
+        data.skins.forEach(function (skin, i) {
+          var row = {
+            x: panel.x + 30,
+            y: panel.y + 108 + i * 132,
+            width: panel.width - 60,
+            height: 116
+          };
+          var state = data.skinRow(skin.id);
+          ui.card(row, data, 20);
+          // 皮肤色卡：一眼看到这套配色
+          var swatch = {
+            x: row.x + 14,
+            y: row.y + 14,
+            width: 88,
+            height: row.height - 28
+          };
+          ui.chip(swatch, skin.palette.board, 16);
+          ui.chip({
+            x: swatch.x + 10,
+            y: swatch.y + 10,
+            width: 30,
+            height: 30
+          }, skin.palette.cell, 10);
+          ui.chip({
+            x: swatch.x + 48,
+            y: swatch.y + 10,
+            width: 30,
+            height: 30
+          }, skin.palette.hole, 10);
+          ui.chip({
+            x: swatch.x + 10,
+            y: swatch.y + 48,
+            width: 30,
+            height: 30
+          }, skin.palette.accent, 10);
+          ui.labels.place(1 + i * 2, {
+            x: row.x + 116,
+            y: row.y + 14,
+            width: row.width - 330,
+            height: 44
+          }, "" + skin.name + (state.equipped ? " \xB7 " + data.textOf('skin.equipped') : ''), {
+            fontSize: 28,
+            color: data.palette.text,
+            align: 'left',
+            visibleHeight: ui.visibleHeight
+          });
+          var actionRect = {
+            x: row.x + row.width - 208,
+            y: row.y + 18,
+            width: 190,
+            height: 80
+          };
+          if (state.unlocked) {
+            ui.button(actionRect, data.textOf('skin.equipped'), function () {
+              return ui.callbacks.onEquipSkin(skin.id);
+            }, data, 'primary', 24);
+          } else if (state.canWatchAd) {
+            ui.button(actionRect, data.textOf('skin.unlockAd'), function () {
+              return ui.callbacks.onUnlockSkinAd(skin.id);
+            }, data, 'secondary', 22);
+          } else {
+            ui.labels.place(2 + i * 2, {
+              x: row.x + row.width - 220,
+              y: row.y + 34,
+              width: 200,
+              height: 48
+            }, data.textOf('skin.locked'), {
+              fontSize: 22,
+              color: data.palette.muted,
+              align: 'right',
+              visibleHeight: ui.visibleHeight
+            });
+          }
+        });
+        ui.button({
+          x: panel.x + 30,
+          y: panel.y + panel.height - 96,
+          width: panel.width - 60,
+          height: 80
+        }, data.textOf('common.close'), ui.callbacks.onClose, data, 'ghost', 28);
       }
       cclegacy._RF.pop();
     }
@@ -10041,6 +10761,7 @@ System.register("chunks:///_virtual/style.ts", ['cc', './theme.ts'], function (e
         drawButtonFace: drawButtonFace,
         drawGlow: drawGlow,
         drawPanel: drawPanel,
+        drawPaw: drawPaw,
         drawPill: drawPill,
         drawShadow: drawShadow,
         drawStar: drawStar,
@@ -10090,6 +10811,18 @@ System.register("chunks:///_virtual/style.ts", ['cc', './theme.ts'], function (e
         if (radius > 0) g.roundRect(pos.x, pos.y, rect.width, rect.height, Math.min(radius, Math.min(rect.width, rect.height) / 2));else g.rect(pos.x, pos.y, rect.width, rect.height);
         g.fill();
       }
+
+      /** 爪印中心使用设计坐标。 */
+      function drawPaw(g, x, y, height, size, color) {
+        g.fillColor = colorOf(color);
+        var cy = height - y;
+        g.ellipse(x, cy - size * 0.18, size * 0.32, size * 0.24);
+        for (var _i = 0, _arr = [-1.5, -0.5, 0.5, 1.5]; _i < _arr.length; _i++) {
+          var i = _arr[_i];
+          g.ellipse(x + i * size * 0.25, cy + (Math.abs(i) > 1 ? 0.10 : 0.29) * size, size * 0.105, size * 0.14);
+        }
+        g.fill();
+      }
       function strokeRound(g, rect, visibleHeight, hex, alpha, radius, lineWidth, inset) {
         if (lineWidth === void 0) {
           lineWidth = 2;
@@ -10131,9 +10864,9 @@ System.register("chunks:///_virtual/style.ts", ['cc', './theme.ts'], function (e
         var midSteps = Math.max(2, Math.min(64, Math.round((h - edge * 2) / 20)));
         var cuts = [0];
         for (var i = 0; i <= cornerSteps; i++) cuts.push(edge * i / cornerSteps);
-        for (var _i = 1; _i < midSteps; _i++) cuts.push(edge + (h - edge * 2) * _i / midSteps);
+        for (var _i2 = 1; _i2 < midSteps; _i2++) cuts.push(edge + (h - edge * 2) * _i2 / midSteps);
         cuts.push(h - edge);
-        for (var _i2 = 0; _i2 <= cornerSteps; _i2++) cuts.push(h - edge + edge * _i2 / cornerSteps);
+        for (var _i3 = 0; _i3 <= cornerSteps; _i3++) cuts.push(h - edge + edge * _i3 / cornerSteps);
         for (var k = 0; k < cuts.length - 1; k++) {
           var _cuts$k, _cuts;
           var a = (_cuts$k = cuts[k]) != null ? _cuts$k : 0;
@@ -10279,7 +11012,7 @@ System.register("chunks:///_virtual/style.ts", ['cc', './theme.ts'], function (e
         }
         var inner = radius * 0.45;
         for (var i = 0; i < 10; i++) {
-          var angle = -Math.PI / 2 + i * Math.PI / 5;
+          var angle = Math.PI / 2 + i * Math.PI / 5;
           var r = i % 2 === 0 ? radius : inner;
           var x = centerX + Math.cos(angle) * r;
           var y = centerY + Math.sin(angle) * r;
@@ -10495,20 +11228,20 @@ System.register("chunks:///_virtual/theme.ts", ['cc'], function (exports) {
           accent: accent,
           isDark: isDark,
           panelTop: lighten(board, isDark ? 0.1 : 0.04),
-          panelBottom: darken(board, isDark ? 0.16 : 0.08),
+          panelBottom: darken(board, isDark ? 0.16 : 0.025),
           cardTop: lighten(board, isDark ? 0.16 : 0.02),
           cardBottom: lighten(board, isDark ? 0.06 : 0.0),
           well: mix(board, hole, isDark ? 0.34 : 0.18),
           border: isDark ? withAlpha('#ffffff', 0.16) : withAlpha('#0d2a3a', 0.1),
           shadow: isDark ? withAlpha('#000000', 0.34) : withAlpha('#123247', 0.18),
           highlight: isDark ? withAlpha('#ffffff', 0.22) : withAlpha('#ffffff', 0.55),
-          muted: mix(text, board, isDark ? 0.42 : 0.48),
+          muted: mix(text, board, isDark ? 0.42 : 0.24),
           primary: accent,
           primaryText: ink,
           primaryLip: darken(accent, 0.26),
-          secondary: isDark ? lighten(board, 0.12) : lighten(board, 0.06),
+          secondary: isDark ? lighten(board, 0.12) : mix(board, bg, 0.54),
           secondaryText: text,
-          secondaryLip: isDark ? darken(board, 0.14) : darken(board, 0.12),
+          secondaryLip: isDark ? darken(board, 0.14) : mix(board, hole, 0.52),
           danger: isDark ? '#e5695f' : '#d1483f',
           dangerText: '#fffdf5',
           success: '#6fcf97',
@@ -10554,8 +11287,8 @@ System.register("chunks:///_virtual/theme.ts", ['cc'], function (exports) {
   };
 });
 
-System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './layout.ts', './nodes.ts', './style.ts', './animalArt.ts', './artSprites.ts', './theme.ts', './BoardView.ts'], function (exports) {
-  var _extends, _createForOfIteratorHelperLoose, _createClass, cclegacy, trayRect, traySlotRects, pageCountOf, newLayer, addGraphics, LabelPool, fillRound, fillGradient, strokeRound, bottomLeft, colorOf, animalArtFrame, artMetaOf, ArtSpriteLayer, withAlpha, mix, animalColor, emojiOf;
+System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './constants.ts', './layout.ts', './nodes.ts', './style.ts', './animalArt.ts', './artSprites.ts', './theme.ts', './BoardView.ts'], function (exports) {
+  var _extends, _createForOfIteratorHelperLoose, _createClass, cclegacy, bboxOf, t, TRAY_PAGE_SIZE, trayRect, traySlotRects, pageCountOf, newLayer, addGraphics, LabelPool, fillRound, strokeRound, drawPaw, bottomLeft, colorOf, artMetaOf, animalArtFrame, ArtSpriteLayer, withAlpha, mix, animalColor, emojiOf;
   return {
     setters: [function (module) {
       _extends = module.extends;
@@ -10563,6 +11296,12 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
       _createClass = module.createClass;
     }, function (module) {
       cclegacy = module.cclegacy;
+    }, function (module) {
+      bboxOf = module.bboxOf;
+    }, function (module) {
+      t = module.t;
+    }, function (module) {
+      TRAY_PAGE_SIZE = module.TRAY_PAGE_SIZE;
     }, function (module) {
       trayRect = module.trayRect;
       traySlotRects = module.traySlotRects;
@@ -10573,13 +11312,13 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
       LabelPool = module.LabelPool;
     }, function (module) {
       fillRound = module.fillRound;
-      fillGradient = module.fillGradient;
       strokeRound = module.strokeRound;
+      drawPaw = module.drawPaw;
       bottomLeft = module.bottomLeft;
       colorOf = module.colorOf;
     }, function (module) {
-      animalArtFrame = module.animalArtFrame;
       artMetaOf = module.artMetaOf;
+      animalArtFrame = module.animalArtFrame;
     }, function (module) {
       ArtSpriteLayer = module.ArtSpriteLayer;
     }, function (module) {
@@ -10607,6 +11346,12 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
           this.labels = new LabelPool(this.root, visibleHeight);
         }
         var _proto = TrayView.prototype;
+        _proto.invalidateArt = function invalidateArt() {
+          this.signature = '';
+        };
+        _proto.tick = function tick() {
+          this.art.tick();
+        };
         _proto.render = function render(input) {
           var signature = this.signatureOf(input);
           if (signature === this.signature) return;
@@ -10616,18 +11361,24 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
           this.art.begin();
           var area = trayRect(input.layout);
           var p = input.palette;
-
-          // 底板：投影 + 渐变
           fillRound(g, _extends({}, area, {
-            y: area.y + 10
-          }), this.visibleHeight, withAlpha(p.shadow, 0.2), 255, 30);
-          fillGradient(g, area, this.visibleHeight, 28, p.panelTop, p.panelBottom);
-          strokeRound(g, area, this.visibleHeight, p.border, 255, 28, 1.5, 0.75);
+            y: area.y + 7
+          }), this.visibleHeight, p.hole, 80, 42);
+          fillRound(g, area, this.visibleHeight, p.board, 245, 42);
+          strokeRound(g, area, this.visibleHeight, '#ffffff', 210, 42, 4, 2);
           var animals = input.level.animals;
           var rects = traySlotRects(input.layout, input.page, animals.length);
-          var pageStart = Math.max(0, Math.min(input.page, pageCountOf(animals.length) - 1)) * rects.length;
+          var pageStart = Math.max(0, Math.min(input.page, pageCountOf(animals.length) - 1)) * TRAY_PAGE_SIZE;
           this.slots = [];
-          var labelIndex = 0;
+          this.labels.place(0, _extends({}, area, {
+            y: area.y + 4,
+            height: 44
+          }), t('tray.guide'), {
+            fontSize: 23,
+            color: p.muted,
+            visibleHeight: this.visibleHeight
+          });
+          var labelIndex = 1;
           for (var i = 0; i < rects.length; i++) {
             var _shape$rotations$rota;
             var rect = rects[i];
@@ -10645,55 +11396,34 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
               width: rect.width - 12,
               height: rect.height - 12
             };
-            // 凹槽：落位后只留很淡的痕迹
-            fillRound(g, slot, this.visibleHeight, mix(p.well, p.panelBottom, placed ? 0.2 : 0), placed ? 70 : 255, 16);
-            {
-              var pos = bottomLeft(slot.x, slot.y, slot.height, this.visibleHeight);
-              // 空槽：内阴影更明显；已放置：只留一点凹痕，避免“亮一块”
-              g.fillColor = colorOf(withAlpha('#000000', placed ? 0.1 : 0.22));
-              g.roundRect(pos.x + 2, pos.y + slot.height - 7, slot.width - 4, 6, 10);
-              g.fill();
-              if (!placed) {
-                g.strokeColor = colorOf(withAlpha('#ffffff', 0.07));
-                g.lineWidth = 1;
-                g.moveTo(pos.x + 12, pos.y + 1);
-                g.lineTo(pos.x + slot.width - 12, pos.y + 1);
-                g.stroke();
-              }
+            var size = Math.min(slot.width, slot.height);
+            if (placed || input.draggingUid === animal.uid) {
+              drawPaw(g, slot.x + slot.width / 2, slot.y + slot.height / 2, this.visibleHeight, size * 0.32, withAlpha(p.hole, 0.38));
+              continue;
             }
-            if (placed) continue;
+            fillRound(g, slot, this.visibleHeight, mix(p.board, p.bg, 0.42), 235, size * 0.2);
             var shape = input.shapeOf(animal.uid);
             if (!shape) continue;
             var rotation = input.rotationOf(animal.uid);
             var cells = (_shape$rotations$rota = shape.rotations[rotation]) != null ? _shape$rotations$rota : shape.cells;
             var animalId = input.animalIdOf(animal.uid);
-            var maxX = 0;
-            var maxY = 0;
-            for (var _iterator = _createForOfIteratorHelperLoose(cells), _step; !(_step = _iterator()).done;) {
-              var _step$value = _step.value,
-                x = _step$value[0],
-                y = _step$value[1];
-              if (x > maxX) maxX = x;
-              if (y > maxY) maxY = y;
-            }
+            var _bboxOf = bboxOf(cells),
+              width = _bboxOf.width,
+              height = _bboxOf.height;
+            var cellSize = Math.min(138, (rect.width - 18) / width, (rect.height - 18) / height);
             var meta = artMetaOf(animalId);
             var frame = meta ? animalArtFrame(animalId) : null;
             if (meta && frame) {
-              var rotated = rotation % 2 === 1;
-              var widthCells = rotated ? meta.rows : meta.cols;
-              var heightCells = rotated ? meta.cols : meta.rows;
-              var _cellSize = Math.min(38, (rect.width - 24) / widthCells, (rect.height - 24) / heightCells);
-              this.art.place(animal.uid, rect.x + rect.width / 2, rect.y + rect.height / 2, _cellSize * meta.cols, _cellSize * meta.rows, rotation, frame);
+              this.art.place(animal.uid, rect.x + rect.width / 2, rect.y + rect.height / 2, cellSize * meta.cols, cellSize * meta.rows, rotation, frame);
               continue;
             }
-            var cellSize = Math.min(38, (rect.width - 24) / (maxX + 1), (rect.height - 24) / (maxY + 1));
-            var originX = rect.x + (rect.width - cellSize * (maxX + 1)) / 2;
-            var originY = rect.y + (rect.height - cellSize * (maxY + 1)) / 2;
+            var originX = rect.x + (rect.width - cellSize * width) / 2;
+            var originY = rect.y + (rect.height - cellSize * height) / 2;
             var color = animalColor(animalId);
-            for (var _iterator2 = _createForOfIteratorHelperLoose(cells), _step2; !(_step2 = _iterator2()).done;) {
-              var _step2$value = _step2.value,
-                cx = _step2$value[0],
-                cy = _step2$value[1];
+            for (var _iterator = _createForOfIteratorHelperLoose(cells), _step; !(_step = _iterator()).done;) {
+              var _step$value = _step.value,
+                cx = _step$value[0],
+                cy = _step$value[1];
               var cell = {
                 x: originX + cx * cellSize,
                 y: originY + cy * cellSize,
@@ -10723,9 +11453,9 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
             var dotY = area.y + area.height - 20;
             for (var _i = 0; _i < pages; _i++) {
               var active = _i === Math.max(0, Math.min(input.page, pages - 1));
-              var _pos = bottomLeft(centerX + (_i - (pages - 1) / 2) * 22, dotY, 8, this.visibleHeight);
+              var pos = bottomLeft(centerX + (_i - (pages - 1) / 2) * 22, dotY, 8, this.visibleHeight);
               g.fillColor = colorOf(active ? p.accent : mix(p.text, p.panelBottom, 0.5), active ? 255 : 130);
-              g.circle(_pos.x, _pos.y + 4, active ? 5 : 3.5);
+              g.circle(pos.x, pos.y + 4, active ? 5 : 3.5);
               g.fill();
             }
           }
@@ -10736,7 +11466,7 @@ System.register("chunks:///_virtual/TrayView.ts", ['./rollupPluginModLoBabelHelp
             return a.uid + ":" + input.rotationOf(a.uid);
           }).join(',');
           var p = input.palette;
-          return [input.level.id, input.page, placements, rotations, input.layout.visibleWidth, input.layout.visibleHeight, p.panelTop, p.panelBottom, p.well, p.accent, p.border].join('|');
+          return [input.level.id, input.page, input.draggingUid, placements, rotations, input.layout.visibleWidth, input.layout.visibleHeight, p.panelTop, p.panelBottom, p.well, p.accent, p.border].join('|');
         };
         _createClass(TrayView, [{
           key: "currentSlots",
@@ -10778,6 +11508,47 @@ System.register("chunks:///_virtual/types.ts", ['cc'], function () {
   };
 });
 
+System.register("chunks:///_virtual/viewport.ts", ['cc', './constants.ts'], function (exports) {
+  var cclegacy, DESIGN_WIDTH, DESIGN_HEIGHT;
+  return {
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+    }, function (module) {
+      DESIGN_WIDTH = module.DESIGN_WIDTH;
+      DESIGN_HEIGHT = module.DESIGN_HEIGHT;
+    }],
+    execute: function () {
+      exports({
+        fitViewport: fitViewport,
+        toDesignPoint: toDesignPoint
+      });
+      cclegacy._RF.push({}, "b2435xYb1ZMSrR4Lq5be0q9", "viewport", undefined);
+      /** 左下角为原点的 Cocos 可见区坐标，供节点定位与触摸逆变换共用。 */
+      function fitViewport(view, info) {
+        var safe = info == null ? void 0 : info.safeArea;
+        var usable = info && safe && info.screenW > 0 && info.screenH > 0 && safe.x >= 0 && safe.y >= 0 && safe.width > 0 && safe.height > 0 && safe.x + safe.width <= info.screenW && safe.y + safe.height <= info.screenH;
+        var width = usable ? view.width * safe.width / info.screenW : view.width;
+        var height = usable ? view.height * safe.height / info.screenH : view.height;
+        var x = usable ? view.width * safe.x / info.screenW : 0;
+        var y = usable ? view.height * (info.screenH - safe.y - safe.height) / info.screenH : 0;
+        var scale = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT) || 1;
+        return {
+          scale: scale,
+          left: x + (width - DESIGN_WIDTH * scale) / 2,
+          bottom: y + (height - DESIGN_HEIGHT * scale) / 2
+        };
+      }
+      function toDesignPoint(point, frame) {
+        return {
+          x: (point.x - frame.left) / frame.scale,
+          y: DESIGN_HEIGHT - (point.y - frame.bottom) / frame.scale
+        };
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
 System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './clock.ts'], function (exports) {
   var _asyncToGenerator, _regeneratorRuntime, _createForOfIteratorHelperLoose, cclegacy, realClock;
   return {
@@ -10799,12 +11570,9 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
         function WechatStorage() {}
         var _proto = WechatStorage.prototype;
         _proto.get = function get(key) {
-          try {
-            var _value = wx.getStorageSync(key);
-            return _value === '' || _value === undefined || _value === null ? null : _value;
-          } catch (_unused) {
-            return null;
-          }
+          // 保留 SDK 读异常，由 loadSave 重试并决定是否保护主档。
+          var value = wx.getStorageSync(key);
+          return value === '' || value === undefined || value === null ? null : value;
         };
         _proto.set = function set(key, value) {
           wx.setStorageSync(key, value);
@@ -10817,6 +11585,9 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
         };
         return WechatStorage;
       }();
+      // SDK 关闭事件丢失时解除交互锁，留足完整播放和暂停的时间。
+      var REWARDED_TIMEOUT_MS = 180000;
+
       /** 每个 adUnitId 单例（§15.2）；adSessionId 由客户端生成用于埋点幂等。 */
       var WechatAds = /*#__PURE__*/function () {
         function WechatAds(adUnitIds) {
@@ -10831,8 +11602,8 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
         _proto2.preload = function preload(slotId) {
           var adUnitId = this.adUnitIds[slotId];
           if (!adUnitId) return;
-          var ad = this.rewardedAdFor(adUnitId);
-          void ad.load()["catch"](function () {
+          var channel = this.rewardedAdFor(adUnitId);
+          if (!channel.finish) void channel.ad.load()["catch"](function () {
             return undefined;
           });
         };
@@ -10849,64 +11620,97 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
             adSessionId: adSessionId,
             error: 'NOT_CONFIGURED'
           });
-          var ad = this.rewardedAdFor(adUnitId);
+          var channel = this.rewardedAdFor(adUnitId);
+          if (channel.finish) return Promise.resolve({
+            completed: false,
+            adSessionId: adSessionId,
+            error: 'AD_BUSY'
+          });
           return new Promise(function (resolve) {
-            var settled = false;
-            ad.onClose(function (res) {
-              if (settled) return;
-              settled = true;
-              resolve({
-                completed: (res == null ? void 0 : res.isEnded) === true,
-                adSessionId: adSessionId
-              });
-            });
-            ad.onError(function (err) {
-              var _err$errMsg;
-              if (settled) return;
-              settled = true;
-              var message = (_err$errMsg = err == null ? void 0 : err.errMsg) != null ? _err$errMsg : 'AD_ERROR';
-              for (var _iterator = _createForOfIteratorHelperLoose(_this.errorListeners), _step; !(_step = _iterator()).done;) {
-                var _cb = _step.value;
-                _cb(slotId, message);
+            var finish = function finish(completed, error) {
+              if (channel.finish !== finish) return;
+              channel.finish = undefined;
+              clearTimeout(timeout);
+              if (error === undefined) {
+                resolve({
+                  completed: completed,
+                  adSessionId: adSessionId
+                });
+                return;
               }
+              // 失败的实例可能迟到 onClose，不能把上一轮结果交给下一轮。
+              _this.rewardedCache["delete"](adUnitId);
               resolve({
                 completed: false,
                 adSessionId: adSessionId,
-                error: message
+                error: error
               });
-            });
-            ad.show()["catch"](function () {
-              ad.load().then(function () {
-                return ad.show();
-              })["catch"](function (err) {
-                if (settled) return;
-                settled = true;
-                var message = err instanceof Error ? err.message : String(err);
-                for (var _iterator2 = _createForOfIteratorHelperLoose(_this.errorListeners), _step2; !(_step2 = _iterator2()).done;) {
-                  var _cb2 = _step2.value;
-                  _cb2(slotId, message);
-                }
-                resolve({
-                  completed: false,
-                  adSessionId: adSessionId,
-                  error: message
-                });
-              });
+              channel.dispose();
+              for (var _iterator = _createForOfIteratorHelperLoose(_this.errorListeners), _step; !(_step = _iterator()).done;) {
+                var _cb = _step.value;
+                _cb(slotId, error);
+              }
+            };
+            var timeout = setTimeout(function () {
+              return finish(false, 'AD_TIMEOUT');
+            }, REWARDED_TIMEOUT_MS);
+            channel.finish = finish;
+            var play = /*#__PURE__*/function () {
+              var _ref = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee() {
+                return _regeneratorRuntime().wrap(function _callee$(_context) {
+                  while (1) switch (_context.prev = _context.next) {
+                    case 0:
+                      _context.prev = 0;
+                      _context.next = 3;
+                      return channel.ad.show();
+                    case 3:
+                      _context.next = 14;
+                      break;
+                    case 5:
+                      _context.prev = 5;
+                      _context.t0 = _context["catch"](0);
+                      if (!(channel.finish !== finish)) {
+                        _context.next = 9;
+                        break;
+                      }
+                      return _context.abrupt("return");
+                    case 9:
+                      _context.next = 11;
+                      return channel.ad.load();
+                    case 11:
+                      if (!(channel.finish === finish)) {
+                        _context.next = 14;
+                        break;
+                      }
+                      _context.next = 14;
+                      return channel.ad.show();
+                    case 14:
+                    case "end":
+                      return _context.stop();
+                  }
+                }, _callee, null, [[0, 5]]);
+              }));
+              return function play() {
+                return _ref.apply(this, arguments);
+              };
+            }();
+            void play()["catch"](function (err) {
+              return finish(false, err instanceof Error ? err.message : String(err));
             });
           });
         };
         _proto2.showInterstitial = /*#__PURE__*/function () {
-          var _showInterstitial = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(slotId) {
+          var _showInterstitial = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2(slotId) {
             var adUnitId, ad;
-            return _regeneratorRuntime().wrap(function _callee$(_context) {
-              while (1) switch (_context.prev = _context.next) {
+            return _regeneratorRuntime().wrap(function _callee2$(_context2) {
+              while (1) switch (_context2.prev = _context2.next) {
                 case 0:
                   adUnitId = this.adUnitIds[slotId];
                   if (adUnitId) {
-                    _context.next = 3;
+                    _context2.next = 3;
                     break;
                   }
-                  return _context.abrupt("return", {
+                  return _context2.abrupt("return", {
                     shown: false,
                     error: 'NOT_CONFIGURED'
                   });
@@ -10918,25 +11722,25 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
                     });
                     this.interstitialCache.set(adUnitId, ad);
                   }
-                  _context.prev = 5;
-                  _context.next = 8;
+                  _context2.prev = 5;
+                  _context2.next = 8;
                   return ad.show();
                 case 8:
-                  return _context.abrupt("return", {
+                  return _context2.abrupt("return", {
                     shown: true
                   });
                 case 11:
-                  _context.prev = 11;
-                  _context.t0 = _context["catch"](5);
-                  return _context.abrupt("return", {
+                  _context2.prev = 11;
+                  _context2.t0 = _context2["catch"](5);
+                  return _context2.abrupt("return", {
                     shown: false,
-                    error: _context.t0 instanceof Error ? _context.t0.message : String(_context.t0)
+                    error: _context2.t0 instanceof Error ? _context2.t0.message : String(_context2.t0)
                   });
                 case 14:
                 case "end":
-                  return _context.stop();
+                  return _context2.stop();
               }
-            }, _callee, this, [[5, 11]]);
+            }, _callee2, this, [[5, 11]]);
           }));
           function showInterstitial(_x) {
             return _showInterstitial.apply(this, arguments);
@@ -10947,14 +11751,30 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
           this.errorListeners.push(cb);
         };
         _proto2.rewardedAdFor = function rewardedAdFor(adUnitId) {
-          var ad = this.rewardedCache.get(adUnitId);
-          if (!ad) {
-            ad = wx.createRewardedVideoAd({
-              adUnitId: adUnitId
-            });
-            this.rewardedCache.set(adUnitId, ad);
-          }
-          return ad;
+          var cached = this.rewardedCache.get(adUnitId);
+          if (cached) return cached;
+          var ad = wx.createRewardedVideoAd({
+            adUnitId: adUnitId
+          });
+          var close = function close(res) {
+            return channel.finish == null ? void 0 : channel.finish((res == null ? void 0 : res.isEnded) === true);
+          };
+          var fail = function fail(err) {
+            var _err$errMsg;
+            return channel.finish == null ? void 0 : channel.finish(false, (_err$errMsg = err.errMsg) != null ? _err$errMsg : 'AD_ERROR');
+          };
+          var channel = {
+            ad: ad,
+            dispose: function dispose() {
+              ad.offClose == null || ad.offClose(close);
+              ad.offError == null || ad.offError(fail);
+              ad.destroy == null || ad.destroy();
+            }
+          };
+          ad.onClose(close);
+          ad.onError(fail);
+          this.rewardedCache.set(adUnitId, channel);
+          return channel;
         };
         return WechatAds;
       }();
@@ -10968,16 +11788,16 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
             // 开放数据域榜单为 FULL 能力；MVP 只记本地最佳（§6.8）
             available: false,
             submit: function () {
-              var _submit = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2() {
-                return _regeneratorRuntime().wrap(function _callee2$(_context2) {
-                  while (1) switch (_context2.prev = _context2.next) {
+              var _submit = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee3() {
+                return _regeneratorRuntime().wrap(function _callee3$(_context3) {
+                  while (1) switch (_context3.prev = _context3.next) {
                     case 0:
-                      return _context2.abrupt("return", undefined);
+                      return _context3.abrupt("return", undefined);
                     case 1:
                     case "end":
-                      return _context2.stop();
+                      return _context3.stop();
                   }
-                }, _callee2);
+                }, _callee3);
               }));
               function submit() {
                 return _submit.apply(this, arguments);
@@ -10985,16 +11805,16 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
               return submit;
             }(),
             readOwnBest: function () {
-              var _readOwnBest = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee3() {
-                return _regeneratorRuntime().wrap(function _callee3$(_context3) {
-                  while (1) switch (_context3.prev = _context3.next) {
+              var _readOwnBest = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee4() {
+                return _regeneratorRuntime().wrap(function _callee4$(_context4) {
+                  while (1) switch (_context4.prev = _context4.next) {
                     case 0:
-                      return _context3.abrupt("return", null);
+                      return _context4.abrupt("return", null);
                     case 1:
                     case "end":
-                      return _context3.stop();
+                      return _context4.stop();
                   }
-                }, _callee3);
+                }, _callee4);
               }));
               function readOwnBest() {
                 return _readOwnBest.apply(this, arguments);
@@ -11045,10 +11865,10 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
         }
         var _proto3 = WechatPlatform.prototype;
         _proto3.init = /*#__PURE__*/function () {
-          var _init = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee4() {
+          var _init = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee5() {
             var info, safe;
-            return _regeneratorRuntime().wrap(function _callee4$(_context4) {
-              while (1) switch (_context4.prev = _context4.next) {
+            return _regeneratorRuntime().wrap(function _callee5$(_context5) {
+              while (1) switch (_context5.prev = _context5.next) {
                 case 0:
                   info = wx.getSystemInfoSync();
                   safe = info.safeArea;
@@ -11070,12 +11890,12 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
                     }
                   };
                   // 首次触摸后由 UI 解锁音频（§14.5）
-                  return _context4.abrupt("return", Promise.resolve());
+                  return _context5.abrupt("return", Promise.resolve());
                 case 4:
                 case "end":
-                  return _context4.stop();
+                  return _context5.stop();
               }
-            }, _callee4, this);
+            }, _callee5, this);
           }));
           function init() {
             return _init.apply(this, arguments);
@@ -11083,18 +11903,18 @@ System.register("chunks:///_virtual/wechat.ts", ['./rollupPluginModLoBabelHelper
           return init;
         }();
         _proto3.login = /*#__PURE__*/function () {
-          var _login = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee5() {
-            return _regeneratorRuntime().wrap(function _callee5$(_context5) {
-              while (1) switch (_context5.prev = _context5.next) {
+          var _login = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee6() {
+            return _regeneratorRuntime().wrap(function _callee6$(_context6) {
+              while (1) switch (_context6.prev = _context6.next) {
                 case 0:
-                  return _context5.abrupt("return", {
+                  return _context6.abrupt("return", {
                     ok: false
                   });
                 case 1:
                 case "end":
-                  return _context5.stop();
+                  return _context6.stop();
               }
-            }, _callee5);
+            }, _callee6);
           }));
           function login() {
             return _login.apply(this, arguments);
