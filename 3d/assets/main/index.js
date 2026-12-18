@@ -286,10 +286,11 @@ System.register("chunks:///_virtual/ads.ts", ['./rollupPluginModLoBabelHelpers.j
 });
 
 System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './CatRenderer.ts', './loadLoaf.ts', './bundled.generated.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, SpriteFrame, Rect, Size, resources, Texture2D, ImageAsset, bboxOf, SHAPE_BY_ID, CatRenderer, bakedCats, loadLoaf, ANIMALS;
+  var _createForOfIteratorHelperLoose, _extends, _asyncToGenerator, _regeneratorRuntime, cclegacy, SpriteFrame, Rect, Size, resources, Texture2D, ImageAsset, bboxOf, SHAPE_BY_ID, CatRenderer, bakedCats, loadLoaf, ANIMALS;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
+      _extends = module.extends;
       _asyncToGenerator = module.asyncToGenerator;
       _regeneratorRuntime = module.regeneratorRuntime;
     }, function (module) {
@@ -317,9 +318,11 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         animalArtFrame: animalArtFrame,
         animalArtLoaded: animalArtLoaded,
         artMetaOf: artMetaOf,
+        galleryAnimals: galleryAnimals,
         loadAnimalArt: loadAnimalArt,
         loafFramesFor: loafFramesFor,
         releaseAnimalArt: releaseAnimalArt,
+        showCatModels: showCatModels,
         useCatModels: useCatModels
       });
       cclegacy._RF.push({}, "3397cQROVRBs7rNjpE2sbiW", "animalArt", undefined);
@@ -409,9 +412,42 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         return _prepareLoaf.apply(this, arguments);
       }
       var cats;
+
+      // The two modes share save IDs, but the original species names describe only the 2D art.
+      var catNames = {
+        A01: '举爪橘猫',
+        A04: '奶油虎斑',
+        A06: '蓝白猫',
+        A07: '重点色猫',
+        A08: '三花猫',
+        A09: '银虎斑',
+        A10: '丁香灰猫',
+        A11: '橘虎斑',
+        A12: '奶牛猫',
+        A14: '飞扑橘猫',
+        A15: '灰白猫',
+        A16: '花斑猫',
+        A17: '伸懒腰猫',
+        A18: '奶茶猫',
+        A19: '蓝灰猫',
+        A20: '蜜桃橘猫'
+      };
+      var catGallery = ANIMALS.map(function (a) {
+        var _catNames$a$id;
+        return _extends({}, a, {
+          name: (_catNames$a$id = catNames[a.id]) != null ? _catNames$a$id : a.name
+        });
+      });
+      function galleryAnimals() {
+        return cats ? catGallery : ANIMALS;
+      }
       function useCatModels() {
         var _cats;
         (_cats = cats) != null ? _cats : cats = new CatRenderer();
+      }
+      function showCatModels(ids) {
+        var _cats2;
+        (_cats2 = cats) == null || _cats2.showOnly(ids);
       }
       function artMetaOf(animalId) {
         return animals.get(animalId);
@@ -435,9 +471,16 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
 
       /** 同一张图只发一个请求。失败后保留回退图，下一次进关允许重试。 */
       function requestFrame(id) {
-        var _animations$get, _cats2;
-        if (frames.has(id)) return Promise.resolve(false);
-        var model = ((_animations$get = animations.get(id)) == null ? void 0 : _animations$get[0]) || ((_cats2 = cats) == null ? void 0 : _cats2.frame(id, animals.get(id)));
+        var _cats3, _animations$get, _cats4;
+        var live = (_cats3 = cats) == null ? void 0 : _cats3.liveFrame(id);
+        var previous = frames.get(id);
+        if (previous && (!live || previous === live)) return Promise.resolve(false);
+        if (live) {
+          if (previous && !animations.has(id)) previous.destroy();
+          frames.set(id, live);
+          return Promise.resolve(true);
+        }
+        var model = ((_animations$get = animations.get(id)) == null ? void 0 : _animations$get[0]) || ((_cats4 = cats) == null ? void 0 : _cats4.frame(id, animals.get(id)));
         if (model) {
           frames.set(id, model);
           return Promise.resolve(true);
@@ -477,46 +520,70 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
 
       /** 资源缓存以游戏场景为界，丢弃仍在路上的旧场景回调。 */
       function _loadAnimalArt() {
-        _loadAnimalArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2(ids) {
-          var current, tasks, results;
-          return _regeneratorRuntime().wrap(function _callee2$(_context2) {
-            while (1) switch (_context2.prev = _context2.next) {
+        _loadAnimalArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee3(ids) {
+          var current, renderer, tasks, results;
+          return _regeneratorRuntime().wrap(function _callee3$(_context3) {
+            while (1) switch (_context3.prev = _context3.next) {
               case 0:
                 if (!cats) {
-                  _context2.next = 8;
+                  _context3.next = 9;
                   break;
                 }
                 current = generation;
-                tasks = bakedCats.filter(function (id) {
-                  return ids.includes(id);
-                }).map(function (id) {
-                  return prepareLoaf(id, current);
-                });
-                if (ids.includes('friends')) tasks.push(loadLoaf(), loadLoaf('A02'));
-                _context2.next = 6;
+                renderer = cats;
+                tasks = Array.from(new Set(ids)).map( /*#__PURE__*/_asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2(id) {
+                  var meta, live;
+                  return _regeneratorRuntime().wrap(function _callee2$(_context2) {
+                    while (1) switch (_context2.prev = _context2.next) {
+                      case 0:
+                        meta = animals.get(id);
+                        if (meta) {
+                          _context2.next = 3;
+                          break;
+                        }
+                        return _context2.abrupt("return");
+                      case 3:
+                        _context2.next = 5;
+                        return renderer.prepare(id, meta);
+                      case 5:
+                        live = _context2.sent;
+                        if (!(!live && current === generation && bakedCats.includes(id))) {
+                          _context2.next = 9;
+                          break;
+                        }
+                        _context2.next = 9;
+                        return prepareLoaf(id, current);
+                      case 9:
+                      case "end":
+                        return _context2.stop();
+                    }
+                  }, _callee2);
+                })));
+                if (ids.includes('friends')) tasks.push(loadLoaf());
+                _context3.next = 7;
                 return Promise.all(tasks);
-              case 6:
+              case 7:
                 if (!(generation !== current)) {
-                  _context2.next = 8;
+                  _context3.next = 9;
                   break;
                 }
-                return _context2.abrupt("return", false);
-              case 8:
-                _context2.next = 10;
+                return _context3.abrupt("return", false);
+              case 9:
+                _context3.next = 11;
                 return Promise.all(ids.map(requestFrame));
-              case 10:
-                results = _context2.sent;
-                return _context2.abrupt("return", results.some(Boolean));
-              case 12:
+              case 11:
+                results = _context3.sent;
+                return _context3.abrupt("return", results.some(Boolean));
+              case 13:
               case "end":
-                return _context2.stop();
+                return _context3.stop();
             }
-          }, _callee2);
+          }, _callee3);
         }));
         return _loadAnimalArt.apply(this, arguments);
       }
       function releaseAnimalArt() {
-        var _cats3;
+        var _cats5;
         generation++;
         atlases.clear();
         for (var _iterator3 = _createForOfIteratorHelperLoose(animations), _step3; !(_step3 = _iterator3()).done;) {
@@ -535,7 +602,7 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
           _frame.destroy();
         }
         frames.clear();
-        (_cats3 = cats) == null || _cats3.destroy();
+        (_cats5 = cats) == null || _cats5.destroy();
         cats = undefined;
       }
       cclegacy._RF.pop();
@@ -1500,7 +1567,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
       // TODO(doc-gap): 文档把 cfg/levels 放在 assets/resources 并由运行时读取；
       // MVP 改为构建期打包成 TS 模块，换取 Node 可测与同步加载。
       var GENERATOR_VERSION = exports('GENERATOR_VERSION', "gen-2.0.0");
-      var DATA_VERSION = exports('DATA_VERSION', "1797572248413");
+      var DATA_VERSION = exports('DATA_VERSION', "1797575618350");
       var SHAPES = exports('SHAPES', [{
         "id": "S1",
         "cellCount": 1,
@@ -1621,18 +1688,6 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "firstLevel": 1,
         "emoji": "🐰"
       }, {
-        "id": "A02",
-        "name": "仓鼠",
-        "shapeId": "S1",
-        "firstLevel": 3,
-        "emoji": "🐹"
-      }, {
-        "id": "A03",
-        "name": "刺猬",
-        "shapeId": "S1",
-        "firstLevel": 8,
-        "emoji": "🦔"
-      }, {
         "id": "A04",
         "name": "腊肠犬",
         "shapeId": "S2",
@@ -1680,12 +1735,6 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "shapeId": "T4",
         "firstLevel": 14,
         "emoji": "🦉"
-      }, {
-        "id": "A13",
-        "name": "企鹅",
-        "shapeId": "T4",
-        "firstLevel": 18,
-        "emoji": "🐧"
       }, {
         "id": "A14",
         "name": "松鼠",
@@ -2037,7 +2086,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L003-04",
-          "animalId": "A02"
+          "animalId": "A01"
         }],
         "timeLimit": 18,
         "parTime": 10,
@@ -2190,7 +2239,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L006-06",
-          "animalId": "A02"
+          "animalId": "A01"
         }],
         "timeLimit": 23,
         "parTime": 13,
@@ -2362,10 +2411,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L009-05",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L009-06",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 25,
         "parTime": 14,
@@ -2501,10 +2550,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L011-05",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L011-06",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 29,
         "parTime": 16,
@@ -2588,10 +2637,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L012-05",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L012-06",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 29,
         "parTime": 16,
@@ -2721,10 +2770,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A07"
         }, {
           "uid": "L014-05",
-          "animalId": "A03"
+          "animalId": "A01"
         }, {
           "uid": "L014-06",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 31,
         "parTime": 17,
@@ -3014,10 +3063,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A10"
         }, {
           "uid": "L018-06",
-          "animalId": "A03"
+          "animalId": "A01"
         }, {
           "uid": "L018-07",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 40,
         "parTime": 22,
@@ -3218,7 +3267,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A10"
         }, {
           "uid": "L021-04",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L021-05",
           "animalId": "A06"
@@ -3230,10 +3279,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A07"
         }, {
           "uid": "L021-08",
-          "animalId": "A03"
+          "animalId": "A01"
         }, {
           "uid": "L021-09",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 47,
         "parTime": 26,
@@ -3317,7 +3366,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A07"
         }, {
           "uid": "L022-09",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 54,
         "parTime": 30,
@@ -3404,7 +3453,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L023-10",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 56,
         "parTime": 31,
@@ -3486,16 +3535,16 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A11"
         }, {
           "uid": "L024-07",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L024-08",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L024-09",
-          "animalId": "A03"
+          "animalId": "A01"
         }, {
           "uid": "L024-10",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 59,
         "parTime": 33,
@@ -3574,10 +3623,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A10"
         }, {
           "uid": "L025-06",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L025-07",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L025-08",
           "animalId": "A06"
@@ -3683,7 +3732,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L026-12",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 63,
         "parTime": 35,
@@ -3779,7 +3828,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A12"
         }, {
           "uid": "L027-09",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L027-10",
           "animalId": "A06"
@@ -3873,7 +3922,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A11"
         }, {
           "uid": "L028-10",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L028-11",
           "animalId": "A06"
@@ -4082,7 +4131,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A11"
         }, {
           "uid": "L030-12",
-          "animalId": "A13"
+          "animalId": "A12"
         }],
         "timeLimit": 81,
         "parTime": 45,
@@ -4187,10 +4236,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L031-12",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L031-13",
-          "animalId": "A02"
+          "animalId": "A01"
         }],
         "timeLimit": 81,
         "parTime": 45,
@@ -4296,7 +4345,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A11"
         }, {
           "uid": "L032-11",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L032-12",
           "animalId": "A01"
@@ -4424,7 +4473,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L033-14",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 92,
         "parTime": 51,
@@ -4543,7 +4592,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L034-14",
-          "animalId": "A02"
+          "animalId": "A01"
         }],
         "timeLimit": 97,
         "parTime": 54,
@@ -4653,10 +4702,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A11"
         }, {
           "uid": "L035-11",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L035-12",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L035-13",
           "animalId": "A04"
@@ -4911,7 +4960,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A12"
         }, {
           "uid": "L037-13",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L037-14",
           "animalId": "A07"
@@ -5063,7 +5112,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L038-17",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 113,
         "parTime": 63,
@@ -5206,7 +5255,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L039-18",
-          "animalId": "A02"
+          "animalId": "A01"
         }],
         "timeLimit": 121,
         "parTime": 67,
@@ -5353,7 +5402,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A07"
         }, {
           "uid": "L040-18",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 126,
         "parTime": 70,
@@ -5485,7 +5534,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A12"
         }, {
           "uid": "L041-13",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L041-14",
           "animalId": "A06"
@@ -5494,13 +5543,13 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L041-16",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L041-17",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L041-18",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 126,
         "parTime": 70,
@@ -5629,10 +5678,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A12"
         }, {
           "uid": "L042-12",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L042-13",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L042-14",
           "animalId": "A06"
@@ -5650,7 +5699,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L042-19",
-          "animalId": "A02"
+          "animalId": "A01"
         }],
         "timeLimit": 133,
         "parTime": 74,
@@ -5810,7 +5859,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L043-21",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 142,
         "parTime": 79,
@@ -5975,10 +6024,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L044-20",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L044-21",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 144,
         "parTime": 80,
@@ -6146,13 +6195,13 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L045-21",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L045-22",
-          "animalId": "A03"
+          "animalId": "A01"
         }, {
           "uid": "L045-23",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 158,
         "parTime": 88,
@@ -6316,7 +6365,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A12"
         }, {
           "uid": "L046-17",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L046-18",
           "animalId": "A06"
@@ -6337,7 +6386,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A04"
         }, {
           "uid": "L046-24",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 167,
         "parTime": 93,
@@ -6523,10 +6572,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L047-23",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L047-24",
-          "animalId": "A02"
+          "animalId": "A01"
         }],
         "timeLimit": 173,
         "parTime": 96,
@@ -6715,7 +6764,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A01"
         }, {
           "uid": "L048-24",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 182,
         "parTime": 101,
@@ -6892,7 +6941,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A11"
         }, {
           "uid": "L049-20",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L049-21",
           "animalId": "A07"
@@ -6901,10 +6950,10 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A07"
         }, {
           "uid": "L049-23",
-          "animalId": "A02"
+          "animalId": "A01"
         }, {
           "uid": "L049-24",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
         "timeLimit": 184,
         "parTime": 102,
@@ -7084,7 +7133,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "animalId": "A11"
         }, {
           "uid": "L050-21",
-          "animalId": "A13"
+          "animalId": "A12"
         }, {
           "uid": "L050-22",
           "animalId": "A06"
@@ -7312,7 +7361,7 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
         var turns = rotation & 3;
         var boxes = shape.rotations.map(shapeBBox);
         var face;
-        function oval(x, y, z, w, h, d, color, angle, ear, pattern, curl) {
+        function oval(x, y, z, w, h, d, color, angle, ear, pattern, curl, bend) {
           if (angle === void 0) {
             angle = 0;
           }
@@ -7321,6 +7370,9 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
           }
           if (curl === void 0) {
             curl = false;
+          }
+          if (bend === void 0) {
+            bend = 0;
           }
           var first = positions.length / 3;
           var c = Math.cos(angle),
@@ -7338,6 +7390,11 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
                 py = y + s * dx + c * h * _v;
               var nx = c * _u - s * _v,
                 ny = s * _u + c * _v;
+              if (bend) {
+                var offset = bend * Math.sin(Math.PI * _u) * (1 - _u * _u);
+                px -= s * offset;
+                py += c * offset;
+              }
               if (curl) {
                 var _a = 2.12 * _v - .58,
                   radius = .25 + w * _u;
@@ -7478,25 +7535,220 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
             colors: colors
           };
         }
+        function kitten(x, y, r, angle, coat, stripe, sleepy) {
+          if (sleepy === void 0) {
+            sleepy = false;
+          }
+          face = {
+            x: x,
+            y: y,
+            r: r,
+            angle: angle
+          };
+          for (var _i9 = 0, _arr7 = [-1, 1]; _i9 < _arr7.length; _i9++) {
+            var s = _arr7[_i9];
+            oval(s * .289, -.275, .612, .178, .23, .135, stripe, s * .39, true);
+            oval(s * .296, -.297, .724, .107, .147, .069, pink, s * .39, true);
+          }
+          oval(0, 0, .61, .459, .372, .29, coat, 0, false, function (u, v) {
+            var blaze = blend(coat, milk, .22 + .54 * v - Math.abs(u));
+            var bars = Math.min(Math.abs(u) * .83, Math.abs(Math.abs(u) - .265) + .04);
+            return blend(blaze, stripe, Math.min(.094 - bars, -v - .36 - Math.abs(u) * .49) * 2);
+          });
+          for (var _i10 = 0, _arr8 = [-1, 1]; _i10 < _arr8.length; _i10++) {
+            var _s = _arr8[_i10];
+            if (sleepy) {
+              for (var _i11 = 0, _arr9 = [-1, 1]; _i11 < _arr9.length; _i11++) {
+                var t = _arr9[_i11];
+                oval(_s * .178 + t * .039, .012, .883, .054, .019, .02, ink, t * .43);
+              }
+            } else {
+              oval(_s * .182, .014, .874, .092, .104, .063, ink);
+              oval(_s * .182 - .029, -.018, .933, .031, .031, .013, 0xffffff);
+              oval(_s * .182 + .034, .049, .929, .015, .015, .011, 0xffdfb2);
+            }
+            oval(_s * .284, .113, .835, .065, .034, .02, pink);
+            oval(_s * .071, .126, .887, .099, .083, .046, milk);
+            oval(_s * .024, .147, .93, .032, .011, .012, ink, _s * .46);
+            oval(_s * .074, .145, .93, .032, .011, .012, ink, -_s * .5);
+            for (var _i12 = 0, _arr10 = [-1, 1]; _i12 < _arr10.length; _i12++) {
+              var _t = _arr10[_i12];
+              oval(_s * .371, .128 + _t * .041, .804, .101, .009, .01, 0x674738, _s * _t * .21);
+            }
+          }
+          oval(0, .098, .937, .046, .032, .023, 0xe47779, 0, true);
+          face = undefined;
+        }
+        function paw(x, y, r, angle) {
+          face = {
+            x: x,
+            y: y,
+            r: r,
+            angle: angle
+          };
+          oval(0, 0, .578, .239, .251, .197, milk);
+          oval(0, .047, .773, .104, .078, .024, pink);
+          for (var _i13 = 0, _arr11 = [-1, 0, 1]; _i13 < _arr11.length; _i13++) {
+            var _i14 = _arr11[_i13];
+            oval(.103 * _i14, -.1 + .033 * _i14 * _i14, .753, .04, .05, .024, pink);
+          }
+          face = undefined;
+        }
+        // Local +X runs from the rump to the tip.
+        function tail(x, y, length, r, angle, bend, coat, tip) {
+          oval(x, y, .26, length / 2, r, .17, coat, angle, false, function (u) {
+            return blend(coat, tip, u - .52);
+          }, false, bend);
+        }
+        // Only expose pads on upturned feet. Resting paws show their toes.
+        function toes(x, y, r, angle, z) {
+          if (z === void 0) {
+            z = .46;
+          }
+          face = {
+            x: x,
+            y: y,
+            r: r,
+            angle: angle
+          };
+          oval(0, 0, z, .189, .178, .153, milk);
+          for (var _i15 = 0, _arr12 = [-1, 1]; _i15 < _arr12.length; _i15++) {
+            var s = _arr12[_i15];
+            oval(.097 * s, .043, z + .009, .091, .122, .105, milk);
+          }
+          face = undefined;
+        }
+        if (id === 'A14') {
+          // X5 — belly down, forelegs reaching out from the shoulders.
+          var ginger = 0xffb65b,
+            rust = 0xc26c32;
+          oval(1.5, 1.285, .35, .455, .809, .347, ginger, 0, false, function (u, v) {
+            return blend(ginger, rust, Math.min(Math.abs(u) - .47, Math.cos(v * 13) - .56));
+          });
+          for (var _i16 = 0, _arr13 = [-1, 1]; _i16 < _arr13.length; _i16++) {
+            var s = _arr13[_i16];
+            oval(1.5 + s * .224, .831, .302, .243, .383, .252, ginger, s * .2);
+            toes(1.5 + s * .229, .385, .94, Math.PI, .386);
+            oval(1.5 + s * .641, 1.543, .311, .584, .227, .221, ginger, s * .319);
+            toes(1.5 + s * 1.131, 1.742, 1.22, -s * 1.06, .411);
+          }
+          tail(1.5, .592, .998, .124, -1.48, .1, rust, milk);
+          kitten(1.5, 2.035, 1, .119, ginger, rust);
+        } else if (id === 'A15') {
+          // U5 — resting cheek on folded front paws, tail raised behind the hip.
+          var _grey = 0xa3aec6,
+            charcoal = 0x535b78;
+          tail(2.506, .918, 1.653, .228, -1.46, .137, _grey, milk);
+          oval(1.412, 1.505, .32, 1.207, .454, .306, _grey, 0, false, function (u, v) {
+            return blend(_grey, charcoal, Math.min(-v - .24, Math.cos(14 * u) - .42));
+          });
+          oval(2.161, 1.477, .354, .504, .445, .315, _grey);
+          oval(1.927, 1.733, .481, .409, .175, .139, _grey, -.13);
+          toes(1.594, 1.754, .871, 1.57, .582);
+          oval(.534, 1.202, .332, .42, .615, .301, _grey);
+          for (var _i17 = 0, _arr14 = [-1, 1]; _i17 < _arr14.length; _i17++) {
+            var _s2 = _arr14[_i17];
+            toes(.5 + _s2 * .202, 1.016, .986, _s2 * .15, .564);
+          }
+          kitten(.5, .603, .968, .122, _grey, charcoal, true);
+        } else if (id === 'A16') {
+          // P5 — calico reaching one paw down from a crouch.
+          var caramel = 0xf2a24e,
+            cocoa = 0x624448;
+          oval(1.059, 1.016, .339, .896, .864, .324, milk, 0, false, function (u, v) {
+            return blend(blend(milk, caramel, u + .38 * v - .38), cocoa, .39 - Math.hypot(u - .52, v + .33));
+          });
+          oval(1.532, 1.286, .42, .395, .484, .259, caramel, .27);
+          oval(1.41, 1.536, .57, .145, .161, .126, cocoa, 0, false, undefined, true);
+          oval(.493, 1.773, .375, .246, .798, .208, caramel, .086);
+          toes(.432, 2.512, 1.39, .085);
+          oval(.987, 1.416, .477, .206, .316, .196, caramel, -.22);
+          toes(1.069, 1.666, 1.12, -.21, .56);
+          kitten(.74, .84, 1.394, -.151, caramel, cocoa);
+        } else if (id === 'A17') {
+          // I5 — full stretch, forelegs forward and hind feet trailing.
+          var cream = 0xffdb9d,
+            tan = 0xc28752;
+          tail(3.852, .468, 2.105, .174, .027, .138, tan, milk);
+          oval(2.036, .476, .331, 1.055, .398, .31, cream, 0, false, function (u, v) {
+            return blend(cream, tan, Math.min(-v - .18, Math.cos(13 * u) - .51));
+          });
+          for (var _i18 = 0, _arr15 = [-1, 1]; _i18 < _arr15.length; _i18++) {
+            var _s3 = _arr15[_i18];
+            oval(.849, .509 + _s3 * .251, .293, .65, .15, .139, cream, _s3 * .075);
+            toes(.266, .509 + _s3 * .22, .896, 1.57, .319);
+            oval(2.836, .502 + _s3 * .203, .348, .421, .218, .202, cream, _s3 * .12);
+            oval(3.183, .502 + _s3 * .279, .349, .396, .127, .122, cream, _s3 * .082);
+            toes(3.52, .502 + _s3 * .293, .728, -1.57, .341);
+          }
+          kitten(1.064, .546, 1.009, -.078, cream, tan);
+        } else if (id === 'A18') {
+          // V5 — tucked hind legs at the bend, tail flicked to one side.
+          var biscuit = 0xedd1b1,
+            mocha = 0x76504b;
+          tail(1.71, 2.483, 2.328, .21, -.054, .174, biscuit, mocha);
+          oval(.5, 1.497, .323, .416, .935, .319, biscuit, 0, false, function (u, v) {
+            return blend(biscuit, milk, .58 - Math.hypot(u, v * 1.42));
+          });
+          oval(.548, 2.262, .315, .428, .486, .313, biscuit);
+          for (var _i19 = 0, _arr16 = [-1, 1]; _i19 < _arr16.length; _i19++) {
+            var _s4 = _arr16[_i19];
+            oval(.5 + _s4 * .247, 2.128, .447, .211, .392, .203, biscuit, -_s4 * .16);
+            oval(.5 + _s4 * .253, 1.868, .573, .154, .161, .119, mocha);
+            oval(.5 + _s4 * .221, 1.162, .531, .164, .317, .146, biscuit, _s4 * .14);
+            toes(.5 + _s4 * .204, 1.361, .844, _s4 * .17, .632);
+          }
+          kitten(.5, .745, .991, -.079, biscuit, mocha);
+        } else if (id === 'A19') {
+          // H6 — rolled onto its back, wrists curled over the chest.
+          var blue = 0x8998b7;
+          oval(1, 1.655, .347, .766, 1.105, .339, blue);
+          oval(1, 1.755, .572, .576, .823, .162, milk);
+          for (var _i20 = 0, _arr17 = [-1, 1]; _i20 < _arr17.length; _i20++) {
+            var _s5 = _arr17[_i20];
+            oval(1 + _s5 * .555, 2.169, .413, .364, .475, .271, blue, _s5 * .304);
+            oval(1 + _s5 * .49, 2.395, .492, .232, .318, .193, blue, _s5 * .56);
+            oval(1 + _s5 * .559, 1.465, .57, .209, .38, .153, blue, _s5 * .598);
+            oval(1 + _s5 * .336, 1.604, .718, .199, .165, .128, milk);
+            paw(1 + _s5 * .421, 2.578, 1.248, _s5 * .43);
+          }
+          kitten(1, .855, 1.56, .079, blue, 0x475273, true);
+        } else if (id === 'A20') {
+          // P8 — play bow, elbows slightly bent, haunches raised.
+          var peach = 0xffb578;
+          oval(1.57, .937, .322, 1.24, .71, .306, peach, -.19);
+          oval(2.201, .816, .372, .679, .708, .366, peach);
+          oval(2.434, 1.32, .331, .379, .506, .292, peach, .29);
+          toes(2.28, 1.727, 1.19, .53, .359);
+          oval(2.34, .773, .68, .165, .2, .142, 0xe69357, 0, false, undefined, true);
+          oval(2.353, 1.021, .71, .161, .151, .138, milk);
+          for (var _i21 = 0, _arr18 = [-1, 1]; _i21 < _arr18.length; _i21++) {
+            var _s6 = _arr18[_i21];
+            oval(.965 + _s6 * .433, 1.801, .323, .311, .762, .268, peach, -_s6 * .08);
+            toes(.965 + _s6 * .492, 2.485, 1.777, -_s6 * .096, .482);
+          }
+          kitten(.96, 1.138, 1.842, -.096, peach, 0xc16e42);
+        }
+        if (positions.length) return {
+          positions: positions,
+          indices: indices,
+          colors: colors
+        };
         var _ref9 = (_id = {
             A01: [0xffab48, 0xc96225],
-            A02: [0x494356, 0x292435],
-            A03: [milk, 0xdebbab],
             A04: [0xf5d49a, 0xc78c60],
             A07: [0xffe6bd, 0x634043],
             A09: [0xbac4d1, 0x596076],
             A10: [0xe39551, 0x94492d],
             A11: [0x988776, 0x463d38],
-            A12: [0xffedcb, 0xa96847],
-            A13: [0x8495b3, 0x39415b]
+            A12: [0xffedcb, 0xa96847]
           }[id]) != null ? _id : [0xd9c2a5, 0x8a6b52],
           fur = _ref9[0],
           mark = _ref9[1];
         var point = id === 'A07',
           silver = id === 'A09';
-        // 第 4/5 章新增动物（5/6/8 格）只用数据接入，没有专属造型；按格画一个圆润占位，
-        // 保证 3D 预览仍落在形状轮廓内。
-        if (!['A02', 'A03', 'A04', 'A07', 'A09', 'A10', 'A11', 'A12', 'A13'].includes(id)) {
+        // Fallback for future shapes without a pose.
+        if (!['A04', 'A07', 'A09', 'A10', 'A11', 'A12'].includes(id)) {
           for (var _iterator = _createForOfIteratorHelperLoose(shape.cells), _step; !(_step = _iterator()).done;) {
             var _step$value = _step.value,
               _cx = _step$value[0],
@@ -7509,17 +7761,17 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
             colors: colors
           };
         }
-        var tee = id === 'A12' || id === 'A13';
+        var tee = id === 'A12';
         var _long = point || silver || id === 'A04';
         var x = tee ? 1.5 : .5,
           y = tee || silver ? 1.48 : _long ? .5 : .52;
         var r = _long ? 1.04 : .93;
-        var sock = point ? mark : id === 'A02' ? fur : milk;
+        var sock = point ? mark : milk;
         if (tee) {
           // Outstretched paws across the bar, head in the stem.
           oval(1.5, .62, .34, .51, .6, .3, fur);
-          for (var _i9 = 0, _arr7 = [-1, 1]; _i9 < _arr7.length; _i9++) {
-            var _side4 = _arr7[_i9];
+          for (var _i22 = 0, _arr19 = [-1, 1]; _i22 < _arr19.length; _i22++) {
+            var _side4 = _arr19[_i22];
             oval(1.5 + _side4 * .67, .48, .33, .75, .32, .28, fur);
             oval(1.5 + _side4 * 1.2, .55, .38, .24, .23, .2, mark);
             oval(1.5 + _side4 * .85, .42, .57, .071, .19, .058, mark);
@@ -7529,19 +7781,19 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
           oval(1, 2.49, .32, .88, .36, .29, fur);
           oval(1.55, 2.48, .53, .39, .16, .14, mark, -.32);
           oval(1.69, 2.43, .58, .2, .15, .13, milk, -.32);
-          for (var _i10 = 0; _i10 < 3; _i10++) oval(.36, 1.16 + _i10 * .28, .57, .19, .06, .06, mark);
+          for (var _i23 = 0; _i23 < 3; _i23++) oval(.36, 1.16 + _i23 * .28, .57, .19, .06, .06, mark);
         } else if (id === 'A10') {
           oval(1.78, .49, .32, 1.59, .409, .31, fur);
           oval(3.41, .54, .37, .53, .18, .16, mark, .27);
           oval(3.77, .64, .42, .17, .15, .14, milk);
-          for (var _i11 = 0; _i11 < 5; _i11++) oval(1.14 + _i11 * .37, .32, .56, .08, .2, .07, mark, -.25);
+          for (var _i24 = 0; _i24 < 5; _i24++) oval(1.14 + _i24 * .37, .32, .56, .08, .2, .07, mark, -.25);
         } else if (silver) {
           oval(2.34, .49, .33, .55, .39, .32, fur);
           oval(1.69, .54, .34, .59, .4, .32, fur);
           oval(1.49, 1, .33, .365, .68, .33, fur, .18);
           oval(1.12, 1.46, .34, .65, .38, .31, fur);
           oval(2.65, .75, .46, .28, .14, .14, mark, -.2);
-          for (var _i12 = 0; _i12 < 3; _i12++) oval(1.64 + _i12 * .27, .39, .594, .066, .19, .07, mark, -.25);
+          for (var _i25 = 0; _i25 < 3; _i25++) oval(1.64 + _i25 * .27, .39, .594, .066, .19, .07, mark, -.25);
           oval(.95, 1.73, .36, .48, .13, .14, fur, -.1);
           oval(1.29, 1.69, .39, .16, .13, .13, milk);
           oval(2.23, .72, .49, .29, .14, .15, fur, .12);
@@ -7561,18 +7813,18 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
           var end = _long ? 1.45 : .5;
           oval((end + .5) / 2, .45, .28, _long ? .85 : .43, .37, .27, fur);
           oval(end + .15, .73, .32, .27, .12, .13, mark, -.35);
-          if (_long) for (var _i13 = 0; _i13 < 3; _i13++) oval(1.11 + _i13 * .22, .28, .5, .055, .13, .055, mark);
+          if (_long) for (var _i26 = 0; _i26 < 3; _i26++) oval(1.11 + _i26 * .22, .28, .5, .055, .13, .055, mark);
         }
-        for (var _i14 = 0, _arr8 = [-1, 1]; _i14 < _arr8.length; _i14++) {
-          var _side5 = _arr8[_i14];
+        for (var _i27 = 0, _arr20 = [-1, 1]; _i27 < _arr20.length; _i27++) {
+          var _side5 = _arr20[_i27];
           oval(x + _side5 * .19 * r, y + .34 * r, .34, .125 * r, .115 * r, .125, sock);
           oval(x + _side5 * .257 * r, y - .205 * r, .57, .15 * r, .215 * r, .125, point ? mark : fur, _side5 * .39, true);
           oval(x + _side5 * .262 * r, y - .226 * r, .624, .089 * r, .144 * r, .086, pink, _side5 * .39, true);
         }
         oval(x, y, .56, .399 * r, .337 * r, .29, fur);
         if (point) oval(x, y + .06, .705, .328, .267, .18, mark);
-        for (var _i15 = 0, _arr9 = [-1, 1]; _i15 < _arr9.length; _i15++) {
-          var _side6 = _arr9[_i15];
+        for (var _i28 = 0, _arr21 = [-1, 1]; _i28 < _arr21.length; _i28++) {
+          var _side6 = _arr21[_i28];
           var _ex = x + _side6 * .16 * r;
           oval(_ex, y + .036, .835, .061 * r, .077 * r, .061, ink);
           oval(_ex - .016, y + .011, .895, .019, .021, .012, 0xffffff);
@@ -7581,9 +7833,9 @@ System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpe
         }
         oval(x, y + .12 * r, .88, .044 * r, .032 * r, .024, pink);
         if (silver || id === 'A01' || id === 'A04') {
-          for (var _i16 = 0, _arr10 = [-1, 0, 1]; _i16 < _arr10.length; _i16++) {
-            var _i17 = _arr10[_i16];
-            oval(x + _i17 * .096 * r, y - .191 * r, .795, .032 * r, .092 * r, .035, mark, _i17 * .2);
+          for (var _i29 = 0, _arr22 = [-1, 0, 1]; _i29 < _arr22.length; _i29++) {
+            var _i30 = _arr22[_i29];
+            oval(x + _i30 * .096 * r, y - .191 * r, .795, .032 * r, .092 * r, .035, mark, _i30 * .2);
           }
         }
         return {
@@ -7636,9 +7888,7 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
       function previewCats(query) {
         var closed = false;
         var close;
-        var ids = query.get('cats') === 'L014' ? bakedCats.filter(function (id) {
-          return id !== 'A01';
-        }) : ['A01'];
+        var ids = query.get('cats') === 'L014' ? bakedCats : ['A01'];
         void Promise.all(ids.map(loadLoaf)).then(function () {
           if (!closed) close = startPreview(query);
         });
@@ -7767,36 +8017,70 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
   };
 });
 
-System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], function (exports) {
-  var cclegacy, Node, director, RenderTexture, Camera, Color, SpriteFrame, Director, Material, utils, MeshRenderer, renderCatMesh;
+System.register("chunks:///_virtual/CatRenderer.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './catMesh.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, director, Color, Node, DirectionalLight, resources, JsonAsset, Prefab, RenderTexture, Camera, SpriteFrame, Rect, Size, Director, Material, utils, MeshRenderer, instantiate, SkeletalAnimation, Vec3, renderCatMesh;
   return {
     setters: [function (module) {
+      _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
+      _asyncToGenerator = module.asyncToGenerator;
+      _regeneratorRuntime = module.regeneratorRuntime;
+    }, function (module) {
       cclegacy = module.cclegacy;
-      Node = module.Node;
       director = module.director;
+      Color = module.Color;
+      Node = module.Node;
+      DirectionalLight = module.DirectionalLight;
+      resources = module.resources;
+      JsonAsset = module.JsonAsset;
+      Prefab = module.Prefab;
       RenderTexture = module.RenderTexture;
       Camera = module.Camera;
-      Color = module.Color;
       SpriteFrame = module.SpriteFrame;
+      Rect = module.Rect;
+      Size = module.Size;
       Director = module.Director;
       Material = module.Material;
       utils = module.utils;
       MeshRenderer = module.MeshRenderer;
+      instantiate = module.instantiate;
+      SkeletalAnimation = module.SkeletalAnimation;
+      Vec3 = module.Vec3;
     }, function (module) {
       renderCatMesh = module.renderCatMesh;
     }],
     execute: function () {
       cclegacy._RF.push({}, "3ffe5VonpZEA6zBXGHFBV72", "CatRenderer", undefined);
-      // Render each orthographic model once. The shared UI handles rotation, scaling,
-      // drag order and modal occlusion exactly as it does for the illustrated pieces.
+      // Render each orthographic model into a SpriteFrame. The shared UI handles
+      // rotation, scaling, drag order and modal occlusion exactly as it does for the
+      // illustrated pieces. Live models keep their render camera running so the
+      // selected skeletal clip loops without touching the 2D board code.
       var CAT_LAYER = 1 << 14;
       var PIXELS_PER_CELL = 240;
+      var SLOT_SPACING = 100;
       var CatRenderer = exports('CatRenderer', /*#__PURE__*/function () {
+        var _proto = CatRenderer.prototype;
+        // Preloading another level must not leave its offscreen cameras running.
+        _proto.showOnly = function showOnly(ids) {
+          this.visible = new Set(ids);
+          for (var _iterator = _createForOfIteratorHelperLoose(this.models), _step; !(_step = _iterator()).done;) {
+            var _step$value = _step.value,
+              id = _step$value[0],
+              live = _step$value[1];
+            live.stage.active = this.visible.has(id);
+          }
+        };
         function CatRenderer() {
           this.material = new Material();
           this.meshes = new Map();
           this.textures = [];
           this.pending = new Set();
+          this.models = new Map();
+          this.loading = new Map();
+          this.views = void 0;
+          this.lightNode = void 0;
+          this.slot = 0;
+          this.destroyed = false;
+          this.visible = void 0;
           this.material.initialize({
             effectName: 'builtin-unlit',
             defines: {
@@ -7804,9 +8088,172 @@ System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], fun
             }
           });
         }
-        var _proto = CatRenderer.prototype;
-        _proto.frame = function frame(id, meta) {
+
+        /**
+         * Load the selected GLB and start its skeletal clip. Returns false when the
+         * scene has no model for this animal so the caller can use its old fallback.
+         */
+        _proto.prepare = function prepare(id, meta) {
           var _this = this;
+          if (this.destroyed || !meta) return Promise.resolve(false);
+          if (this.models.has(id)) return Promise.resolve(true);
+          var pending = this.loading.get(id);
+          if (pending) return pending;
+          var task = this.createModel(id, meta).then(function (live) {
+            var _this$visible$has, _this$visible;
+            if (!live) return false;
+            if (_this.destroyed) {
+              live.frame.destroy();
+              live.stage.destroy();
+              live.texture.destroy();
+              return false;
+            }
+            live.stage.active = (_this$visible$has = (_this$visible = _this.visible) == null ? void 0 : _this$visible.has(id)) != null ? _this$visible$has : true;
+            _this.models.set(id, live);
+            return true;
+          })["catch"](function (error) {
+            console.warn('[catModel] 加载失败', id, error);
+            return false;
+          })["finally"](function () {
+            _this.loading["delete"](id);
+          });
+          this.loading.set(id, task);
+          return task;
+        };
+        _proto.createModel = /*#__PURE__*/function () {
+          var _createModel = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(id, meta) {
+            var views, view, prefab, stage, model, animation, texture, target, cameraNode, camera, frame;
+            return _regeneratorRuntime().wrap(function _callee$(_context) {
+              while (1) switch (_context.prev = _context.next) {
+                case 0:
+                  _context.next = 2;
+                  return this.loadViews();
+                case 2:
+                  views = _context.sent;
+                  view = views[id];
+                  if (view) {
+                    _context.next = 6;
+                    break;
+                  }
+                  return _context.abrupt("return", null);
+                case 6:
+                  _context.next = 8;
+                  return this.loadPrefab(id);
+                case 8:
+                  prefab = _context.sent;
+                  if (!(!prefab || this.destroyed)) {
+                    _context.next = 11;
+                    break;
+                  }
+                  return _context.abrupt("return", null);
+                case 11:
+                  stage = new Node('CatModel-' + id);
+                  director.getScene().addChild(stage);
+                  stage.setPosition(1000 + this.slot++ * SLOT_SPACING, 0, 0);
+                  model = instantiate(prefab);
+                  stage.addChild(model);
+                  this.paintLayer(model, CAT_LAYER);
+                  animation = model.getComponent(SkeletalAnimation);
+                  if (animation) animation.play(view.action);
+                  this.ensureLight();
+                  texture = new RenderTexture();
+                  texture.reset({
+                    width: meta.cols * PIXELS_PER_CELL,
+                    height: meta.rows * PIXELS_PER_CELL
+                  });
+                  target = new Vec3(stage.position.x + view.focus[0], stage.position.y + view.focus[1], stage.position.z + view.focus[2]);
+                  cameraNode = new Node('CatCamera');
+                  stage.addChild(cameraNode);
+                  cameraNode.setWorldPosition(target.x + view.direction[0] * 8, target.y + view.direction[1] * 8, target.z + view.direction[2] * 8);
+                  cameraNode.lookAt(target, new Vec3(0, 1, 0));
+                  camera = cameraNode.addComponent(Camera);
+                  camera.visibility = CAT_LAYER;
+                  camera.targetTexture = texture;
+                  camera.projection = Camera.ProjectionType.ORTHO;
+                  camera.orthoHeight = view.orthoHeight;
+                  camera.clearColor = new Color(0, 0, 0, 0);
+                  camera.priority = -10;
+                  frame = new SpriteFrame();
+                  frame.reset({
+                    texture: texture,
+                    rect: new Rect(0, 0, meta.cols * PIXELS_PER_CELL, meta.rows * PIXELS_PER_CELL),
+                    originalSize: new Size(meta.cols * PIXELS_PER_CELL, meta.rows * PIXELS_PER_CELL)
+                  });
+                  return _context.abrupt("return", {
+                    stage: stage,
+                    texture: texture,
+                    frame: frame
+                  });
+                case 37:
+                case "end":
+                  return _context.stop();
+              }
+            }, _callee, this);
+          }));
+          function createModel(_x, _x2) {
+            return _createModel.apply(this, arguments);
+          }
+          return createModel;
+        }() /** One soft directional light is shared by every model camera. */;
+        _proto.ensureLight = function ensureLight() {
+          if (this.lightNode || this.destroyed) return;
+          var scene = director.getScene();
+          // Boot's HDR ambient colours are black. A second directional light
+          // replaces the key in Creator, so use the sky and ground for fill.
+          var ambient = scene.globals.ambient;
+          ambient.skyLightingColor = new Color(255, 248, 243);
+          ambient.groundLightingColor = new Color(222, 202, 204);
+          ambient.skyIllum = 15000;
+          var node = new Node('CatDirectionalLight');
+          scene.addChild(node);
+          node.setRotationFromEuler(-32, 24, 0);
+          var light = node.addComponent(DirectionalLight);
+          light.color = new Color(255, 250, 242, 255);
+          light.illuminance = 76000;
+          this.lightNode = node;
+        };
+        _proto.loadViews = function loadViews() {
+          if (!this.views) {
+            this.views = new Promise(function (resolve) {
+              resources.load('art/cat-views', JsonAsset, function (error, asset) {
+                if (error || !(asset != null && asset.json)) {
+                  console.warn('[catModel] 相机配置加载失败', error);
+                  resolve({});
+                  return;
+                }
+                resolve(asset.json);
+              });
+            });
+          }
+          return this.views;
+        };
+        _proto.loadPrefab = function loadPrefab(id) {
+          return new Promise(function (resolve) {
+            resources.load("models/" + id + "/" + id, Prefab, function (error, asset) {
+              if (error || !asset) {
+                console.warn('[catModel] 动画资源加载失败', id, error);
+                resolve(null);
+                return;
+              }
+              resolve(asset);
+            });
+          });
+        };
+        _proto.paintLayer = function paintLayer(node, layer) {
+          node.layer = layer;
+          for (var _iterator2 = _createForOfIteratorHelperLoose(node.children), _step2; !(_step2 = _iterator2()).done;) {
+            var child = _step2.value;
+            this.paintLayer(child, layer);
+          }
+        };
+        _proto.liveFrame = function liveFrame(id) {
+          var _this$models$get$fram, _this$models$get;
+          return (_this$models$get$fram = (_this$models$get = this.models.get(id)) == null ? void 0 : _this$models$get.frame) != null ? _this$models$get$fram : null;
+        };
+        _proto.frame = function frame(id, meta) {
+          var _this2 = this;
+          var live = this.models.get(id);
+          if (live) return live.frame;
           if (!meta && id !== 'friends') return null;
           var _ref = meta != null ? meta : {
               cols: 4,
@@ -7818,7 +8265,7 @@ System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], fun
           director.getScene().addChild(stage);
           this.pending.add(stage);
           // Separate simultaneous loads spatially so each camera sees only its model.
-          stage.setPosition(1000 + this.textures.length * 10, 0, 0);
+          stage.setPosition(1000 + this.slot++ * SLOT_SPACING, 0, 0);
           var texture = new RenderTexture();
           this.textures.push(texture);
           texture.reset({
@@ -7833,12 +8280,12 @@ System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], fun
           camera.clearColor = new Color(0, 0, 0, 0);
           camera.priority = -10;
           var add = function add(animal, x, y, scale) {
-            var mesh = _this.meshes.get(animal);
+            var mesh = _this2.meshes.get(animal);
             if (!mesh) {
               var data = renderCatMesh(animal, 0);
               for (var i = 1; i < data.positions.length; i += 3) data.positions[i] *= -1;
               mesh = utils.createMesh(data);
-              _this.meshes.set(animal, mesh);
+              _this2.meshes.set(animal, mesh);
             }
             var node = new Node(animal);
             node.layer = CAT_LAYER;
@@ -7847,33 +8294,49 @@ System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], fun
             node.setScale(scale, scale, 1);
             var renderer = node.addComponent(MeshRenderer);
             renderer.mesh = mesh;
-            renderer.setMaterial(_this.material, 0);
+            renderer.setMaterial(_this2.material, 0);
           };
           if (id === 'friends') {
-            add('A02', -1.99, .38, 1.12);
-            add('A08', -.96, .98, .96);
-            add('A01', .87, .38, 1.12);
+            add('A04', -2, .62, .68);
+            add('A08', -.52, .94, .82);
+            add('A01', .92, .42, .98);
           } else {
             add(id, -cols / 2, rows / 2, 1);
           }
           var frame = new SpriteFrame();
-          frame.texture = texture;
+          frame.reset({
+            texture: texture,
+            rect: new Rect(0, 0, cols * PIXELS_PER_CELL, rows * PIXELS_PER_CELL),
+            originalSize: new Size(cols * PIXELS_PER_CELL, rows * PIXELS_PER_CELL)
+          });
           director.once(Director.EVENT_AFTER_DRAW, function () {
-            if (_this.pending["delete"](stage)) stage.destroy();
+            if (_this2.pending["delete"](stage)) stage.destroy();
           });
           return frame;
         };
         _proto.destroy = function destroy() {
+          var _this$lightNode;
+          this.destroyed = true;
           this.pending.forEach(function (stage) {
             return stage.destroy();
           });
           this.pending.clear();
+          for (var _iterator3 = _createForOfIteratorHelperLoose(this.models.values()), _step3; !(_step3 = _iterator3()).done;) {
+            var live = _step3.value;
+            live.stage.destroy();
+            live.texture.destroy();
+          }
+          this.models.clear();
+          (_this$lightNode = this.lightNode) == null || _this$lightNode.destroy();
+          this.lightNode = undefined;
           this.meshes.forEach(function (mesh) {
             return mesh.destroy();
           });
+          this.meshes.clear();
           this.textures.forEach(function (texture) {
             return texture.destroy();
           });
+          this.textures.length = 0;
           this.material.destroy();
         };
         return CatRenderer;
@@ -8365,7 +8828,7 @@ System.register("chunks:///_virtual/GalleryScreen.ts", ['./rollupPluginModLoBabe
 });
 
 System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './CatPreview.ts', './constants.ts', './config.ts', './bundled.generated.ts', './gameState.ts', './index.ts', './boardMath.ts', './viewport.ts', './layout.ts', './BoardView.ts', './animalArt.ts', './TrayView.ts', './HudView.ts', './ScreenView.ts', './LevelEditorView.ts', './inputController.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
-  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, Node, UITransform, view, Component, profiler, resources, JsonAsset, previewCats, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SKINS, SHAPES, ANIMALS, LEVELS, ADS, ECONOMY, GameState, configuredSlotsOf, createPlatform, DEV_ENV, wechatEnv, bboxOf, fitViewport, toDesignPoint, boardRect, trayRect, layoutFor, BoardView, setEmojiResolver, useCatModels, releaseAnimalArt, loadAnimalArt, TrayView, HudView, ScreenView, LevelEditorView, InputController, newLayer, addGraphics, fillGradient, colorOf, drawPaw, themeFromPalette, darken, lighten, withAlpha;
+  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, Node, UITransform, view, Component, profiler, resources, JsonAsset, previewCats, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SKINS, SHAPES, ANIMALS, LEVELS, ADS, ECONOMY, GameState, configuredSlotsOf, createPlatform, DEV_ENV, wechatEnv, bboxOf, fitViewport, toDesignPoint, boardRect, trayRect, layoutFor, BoardView, setEmojiResolver, useCatModels, showCatModels, galleryAnimals, releaseAnimalArt, loadAnimalArt, TrayView, HudView, ScreenView, LevelEditorView, InputController, newLayer, addGraphics, fillGradient, colorOf, drawPaw, themeFromPalette, darken, lighten, withAlpha;
   return {
     setters: [function (module) {
       _inheritsLoose = module.inheritsLoose;
@@ -8420,6 +8883,8 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
       setEmojiResolver = module.setEmojiResolver;
     }, function (module) {
       useCatModels = module.useCatModels;
+      showCatModels = module.showCatModels;
+      galleryAnimals = module.galleryAnimals;
       releaseAnimalArt = module.releaseAnimalArt;
       loadAnimalArt = module.loadAnimalArt;
     }, function (module) {
@@ -8675,7 +9140,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                   });
                   // 美术是可选增强：加载失败自动回退 emoji，不影响开局
                   // 首页入口和选关角标固定使用这四只动物，不依赖玩家当前关卡。
-                  void this.refreshArt(['friends', 'garden', 'A01', 'A02', 'A03', 'A08']);
+                  void this.refreshArt(['friends', 'garden', 'A01', 'A04', 'A07', 'A08']);
                   name = detectPlatformName();
                   _context.next = 5;
                   return loadPlatformEnv(name);
@@ -8895,6 +9360,11 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           var session = this.gs.session;
           if (!boardOnly) this.renderBackground(palette);
           this.playLayer.active = !!session && (screen === 'Playing' || screen === 'Paused' || screen === 'Result');
+          if (!boardOnly) {
+            if (session && this.playLayer.active) showCatModels(session.level.animals.map(function (a) {
+              return a.animalId;
+            }));else if (screen === 'Gallery') showCatModels(this.gs.save.unlocked.gallery);else if (screen === 'Home') showCatModels(['A04', 'A07', 'A01']);else if (screen === 'LevelSelect') showCatModels(['A08', 'A01']);else showCatModels([]);
+          }
           if (session && this.playLayer.active) {
             var snapshot = this.input.snapshot;
             var drag = snapshot.phase === 'dragging' && snapshot.uid ? {
@@ -9036,7 +9506,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             result: gs.result,
             staminaAd: screen === 'Home' ? this.staminaAdRow() : HIDDEN_STAMINA_AD,
             canDoubleAd: ((_gs$result = gs.result) == null ? void 0 : _gs$result.canDoubleAd) === true && gs.canShowAd('AD02').ok,
-            animals: ANIMALS,
+            animals: galleryAnimals(),
             collected: gs.save.unlocked.gallery,
             skins: SKINS,
             equippedSkinId: gs.save.equipped.skinId,
@@ -10620,11 +11090,11 @@ System.register("chunks:///_virtual/HomeScreen.ts", ['./rollupPluginModLoBabelHe
         }, data, 'primary', 42);
         var links = [{
           title: 'home.levels',
-          id: 'A03',
+          id: 'A04',
           open: ui.callbacks.onOpenLevels
         }, {
           title: 'home.gallery',
-          id: 'A02',
+          id: 'A07',
           open: ui.callbacks.onOpenGallery
         }, {
           title: 'home.skins',
@@ -12589,7 +13059,7 @@ System.register("chunks:///_virtual/loadLoaf.ts", ['cc', './catMesh.ts'], functi
     execute: function () {
       exports('loadLoaf', loadLoaf);
       cclegacy._RF.push({}, "4f20fh7mYxEbKB5oOjX73Nb", "loadLoaf", undefined);
-      var bakedCats = exports('bakedCats', ['A01', 'A02']);
+      var bakedCats = exports('bakedCats', ['A01']);
       var loading = new Map();
       function loadLoaf(id) {
         if (id === void 0) {
