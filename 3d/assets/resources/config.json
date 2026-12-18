@@ -12,28 +12,26 @@
         "05c93583-a5e2-441b-9674-b31335371ada@6c48a",
         "06ba7dca-4375-48ae-b7ed-147964f2bbde",
         "06ba7dca-4375-48ae-b7ed-147964f2bbde@6c48a",
-        "083878bc-ff6a-4ea5-ad69-a3deac11b620",
-        "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a",
-        "0943dce51",
+        "09b4d234a",
+        "0f8f970e-30ba-453a-ad3b-386c8992affb",
+        "0f8f970e-30ba-453a-ad3b-386c8992affb@6c48a",
+        "274c1293-7a7a-4ab4-84de-9eba2c2b540d",
+        "274c1293-7a7a-4ab4-84de-9eba2c2b540d@6c48a",
         "318c9405-742e-480b-be0d-75b6f72c6ed1",
         "318c9405-742e-480b-be0d-75b6f72c6ed1@6c48a",
-        "3e7928cd-f387-4278-8dff-139b09179e06",
-        "3e7928cd-f387-4278-8dff-139b09179e06@6c48a",
         "54a991ca-f760-497a-888c-fa7037f5ee0e",
         "54a991ca-f760-497a-888c-fa7037f5ee0e@6c48a",
         "6226ed40-c9da-47a9-ad74-539f13a0e6f9",
         "6226ed40-c9da-47a9-ad74-539f13a0e6f9@6c48a",
         "62914da8-e2f5-4705-a560-ab6e4d5c9a7f",
         "62914da8-e2f5-4705-a560-ab6e4d5c9a7f@6c48a",
+        "711c1c43-1ef7-4a35-9359-d7e22f3aff51",
         "966e5256-b5a7-4d99-b370-8fa61dbc5b1a",
         "966e5256-b5a7-4d99-b370-8fa61dbc5b1a@6c48a",
-        "96a51855-fb51-4034-819b-34bfbb32f49d",
-        "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a",
         "be223008-2422-4e0a-b4b3-110be80fa221",
         "c233d308-28c7-4a2c-b006-d20cca43fcaa",
         "c233d308-28c7-4a2c-b006-d20cca43fcaa@6c48a",
-        "dde73401-46c5-40ea-8584-9edade5eb7e3",
-        "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a",
+        "dcc2239a-cf35-4bd3-a158-6ccd90582fa2",
         "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2",
         "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2@6c48a",
         "e6765f77-ac7c-475c-882a-a82b2f0830ac",
@@ -69,6 +67,36 @@
             "cc.BufferAsset",
             1
         ],
+        "274c1293-7a7a-4ab4-84de-9eba2c2b540d": [
+            "art/a02-life",
+            "cc.ImageAsset",
+            1
+        ],
+        "274c1293-7a7a-4ab4-84de-9eba2c2b540d@6c48a": [
+            "art/a02-life/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "711c1c43-1ef7-4a35-9359-d7e22f3aff51": [
+            "art/a02-loaf",
+            "cc.BufferAsset",
+            1
+        ],
+        "0f8f970e-30ba-453a-ad3b-386c8992affb": [
+            "art/a03-life",
+            "cc.ImageAsset",
+            1
+        ],
+        "0f8f970e-30ba-453a-ad3b-386c8992affb@6c48a": [
+            "art/a03-life/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "dcc2239a-cf35-4bd3-a158-6ccd90582fa2": [
+            "art/a03-loaf",
+            "cc.BufferAsset",
+            1
+        ],
         "03185e28-6b77-494a-9020-082654511bb5": [
             "art/l001-meadow",
             "cc.ImageAsset",
@@ -76,46 +104,6 @@
         ],
         "03185e28-6b77-494a-9020-082654511bb5@6c48a": [
             "art/l001-meadow/texture",
-            "cc.Texture2D",
-            1
-        ],
-        "083878bc-ff6a-4ea5-ad69-a3deac11b620": [
-            "art/animals/A01-rabbit",
-            "cc.ImageAsset",
-            1
-        ],
-        "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a": [
-            "art/animals/A01-rabbit/texture",
-            "cc.Texture2D",
-            1
-        ],
-        "3e7928cd-f387-4278-8dff-139b09179e06": [
-            "art/animals/A07-cat",
-            "cc.ImageAsset",
-            1
-        ],
-        "3e7928cd-f387-4278-8dff-139b09179e06@6c48a": [
-            "art/animals/A07-cat/texture",
-            "cc.Texture2D",
-            1
-        ],
-        "dde73401-46c5-40ea-8584-9edade5eb7e3": [
-            "art/animals/A08-corgi",
-            "cc.ImageAsset",
-            1
-        ],
-        "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a": [
-            "art/animals/A08-corgi/texture",
-            "cc.Texture2D",
-            1
-        ],
-        "96a51855-fb51-4034-819b-34bfbb32f49d": [
-            "art/animals/A11-fox",
-            "cc.ImageAsset",
-            1
-        ],
-        "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a": [
-            "art/animals/A11-fox/texture",
             "cc.Texture2D",
             1
         ],
@@ -262,21 +250,19 @@
     },
     "scenes": {},
     "packs": {
-        "0943dce51": [
-            "3e7928cd-f387-4278-8dff-139b09179e06@6c48a",
+        "09b4d234a": [
+            "0f8f970e-30ba-453a-ad3b-386c8992affb@6c48a",
             "004c8434-a3e7-49e2-b2eb-d728322a1abb@6c48a",
             "05c93583-a5e2-441b-9674-b31335371ada@6c48a",
             "06ba7dca-4375-48ae-b7ed-147964f2bbde@6c48a",
             "54a991ca-f760-497a-888c-fa7037f5ee0e@6c48a",
-            "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a",
+            "274c1293-7a7a-4ab4-84de-9eba2c2b540d@6c48a",
             "318c9405-742e-480b-be0d-75b6f72c6ed1@6c48a",
             "966e5256-b5a7-4d99-b370-8fa61dbc5b1a@6c48a",
             "03185e28-6b77-494a-9020-082654511bb5@6c48a",
             "6226ed40-c9da-47a9-ad74-539f13a0e6f9@6c48a",
             "62914da8-e2f5-4705-a560-ab6e4d5c9a7f@6c48a",
-            "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a",
             "c233d308-28c7-4a2c-b006-d20cca43fcaa@6c48a",
-            "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a",
             "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2@6c48a",
             "e6765f77-ac7c-475c-882a-a82b2f0830ac@6c48a",
             "ea419787-bea0-4d15-991c-3c873a38ae90@6c48a",

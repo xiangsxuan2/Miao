@@ -286,7 +286,7 @@ System.register("chunks:///_virtual/ads.ts", ['./rollupPluginModLoBabelHelpers.j
 });
 
 System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './CatRenderer.ts', './loadLoaf.ts', './bundled.generated.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, SpriteFrame, Rect, Size, resources, Texture2D, ImageAsset, bboxOf, SHAPE_BY_ID, CatRenderer, loadLoaf, ANIMALS;
+  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, SpriteFrame, Rect, Size, resources, Texture2D, ImageAsset, bboxOf, SHAPE_BY_ID, CatRenderer, bakedCats, loadLoaf, ANIMALS;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -307,6 +307,7 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
     }, function (module) {
       CatRenderer = module.CatRenderer;
     }, function (module) {
+      bakedCats = module.bakedCats;
       loadLoaf = module.loadLoaf;
     }, function (module) {
       ANIMALS = module.ANIMALS;
@@ -336,52 +337,59 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         });
       }
       var frames = new Map();
-      var loafFrames = [];
-      var atlas;
+      var animations = new Map();
+      var atlases = new Map();
       function loafFramesFor(frame) {
-        return frame === loafFrames[0] ? loafFrames : undefined;
+        for (var _iterator2 = _createForOfIteratorHelperLoose(animations.values()), _step2; !(_step2 = _iterator2()).done;) {
+          var poses = _step2.value;
+          if (poses[0] === frame) return poses;
+        }
       }
-      function prepareLoaf(_x) {
+      function prepareLoaf(_x, _x2) {
         return _prepareLoaf.apply(this, arguments);
       }
       function _prepareLoaf() {
-        _prepareLoaf = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(current) {
-          var _atlas;
-          var texture, i, frame;
+        _prepareLoaf = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(id, current) {
+          var atlas, texture, poses, i, frame;
           return _regeneratorRuntime().wrap(function _callee$(_context) {
             while (1) switch (_context.prev = _context.next) {
               case 0:
-                if (!loafFrames.length) {
+                if (!animations.has(id)) {
                   _context.next = 2;
                   break;
                 }
                 return _context.abrupt("return");
               case 2:
-                (_atlas = atlas) != null ? _atlas : atlas = new Promise(function (resolve) {
-                  resources.load('art/a01-life/texture', Texture2D, function (error, texture) {
-                    if (error) console.warn('A01 animation unavailable', error);
-                    resolve(error ? null : texture);
+                atlas = atlases.get(id);
+                if (!atlas) {
+                  atlas = new Promise(function (resolve) {
+                    resources.load("art/" + id.toLowerCase() + "-life/texture", Texture2D, function (error, texture) {
+                      if (error) console.warn(id, 'animation unavailable', error);
+                      resolve(error ? null : texture);
+                    });
                   });
-                });
-                _context.next = 5;
+                  atlases.set(id, atlas);
+                }
+                _context.next = 6;
                 return atlas;
-              case 5:
+              case 6:
                 texture = _context.sent;
-                if (!(current !== generation || loafFrames.length)) {
-                  _context.next = 8;
+                if (!(current !== generation || animations.has(id))) {
+                  _context.next = 9;
                   break;
                 }
                 return _context.abrupt("return");
-              case 8:
+              case 9:
                 if (texture) {
-                  _context.next = 12;
+                  _context.next = 13;
                   break;
                 }
-                _context.next = 11;
-                return loadLoaf();
-              case 11:
-                return _context.abrupt("return");
+                _context.next = 12;
+                return loadLoaf(id);
               case 12:
+                return _context.abrupt("return");
+              case 13:
+                poses = [];
                 for (i = 0; i < 64; i++) {
                   frame = new SpriteFrame();
                   frame.reset({
@@ -389,9 +397,10 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
                     rect: new Rect(i % 8 * 256, (i >> 3) * 256, 256, 256),
                     originalSize: new Size(256, 256)
                   });
-                  loafFrames.push(frame);
+                  poses.push(frame);
                 }
-              case 13:
+                animations.set(id, poses);
+              case 16:
               case "end":
                 return _context.stop();
             }
@@ -426,9 +435,9 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
 
       /** 同一张图只发一个请求。失败后保留回退图，下一次进关允许重试。 */
       function requestFrame(id) {
-        var _cats2;
+        var _animations$get, _cats2;
         if (frames.has(id)) return Promise.resolve(false);
-        var model = id === 'A01' && loafFrames[0] || ((_cats2 = cats) == null ? void 0 : _cats2.frame(id, animals.get(id)));
+        var model = ((_animations$get = animations.get(id)) == null ? void 0 : _animations$get[0]) || ((_cats2 = cats) == null ? void 0 : _cats2.frame(id, animals.get(id)));
         if (model) {
           frames.set(id, model);
           return Promise.resolve(true);
@@ -462,37 +471,43 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         pending.set(id, task);
         return task;
       }
-      function loadAnimalArt(_x2) {
+      function loadAnimalArt(_x3) {
         return _loadAnimalArt.apply(this, arguments);
       }
 
       /** 资源缓存以游戏场景为界，丢弃仍在路上的旧场景回调。 */
       function _loadAnimalArt() {
         _loadAnimalArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2(ids) {
-          var current, results;
+          var current, tasks, results;
           return _regeneratorRuntime().wrap(function _callee2$(_context2) {
             while (1) switch (_context2.prev = _context2.next) {
               case 0:
-                if (!(cats && (ids.includes('A01') || ids.includes('friends')))) {
-                  _context2.next = 6;
+                if (!cats) {
+                  _context2.next = 8;
                   break;
                 }
                 current = generation;
-                _context2.next = 4;
-                return Promise.all([ids.includes('A01') && prepareLoaf(current), ids.includes('friends') && loadLoaf()]);
-              case 4:
+                tasks = bakedCats.filter(function (id) {
+                  return ids.includes(id);
+                }).map(function (id) {
+                  return prepareLoaf(id, current);
+                });
+                if (ids.includes('friends')) tasks.push(loadLoaf(), loadLoaf('A02'));
+                _context2.next = 6;
+                return Promise.all(tasks);
+              case 6:
                 if (!(generation !== current)) {
-                  _context2.next = 6;
+                  _context2.next = 8;
                   break;
                 }
                 return _context2.abrupt("return", false);
-              case 6:
-                _context2.next = 8;
-                return Promise.all(ids.map(requestFrame));
               case 8:
+                _context2.next = 10;
+                return Promise.all(ids.map(requestFrame));
+              case 10:
                 results = _context2.sent;
                 return _context2.abrupt("return", results.some(Boolean));
-              case 10:
+              case 12:
               case "end":
                 return _context2.stop();
             }
@@ -503,15 +518,20 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
       function releaseAnimalArt() {
         var _cats3;
         generation++;
-        atlas = undefined;
-        for (var _iterator2 = _createForOfIteratorHelperLoose(loafFrames), _step2; !(_step2 = _iterator2()).done;) {
-          var frame = _step2.value;
-          if (frame !== frames.get('A01')) frame.destroy();
+        atlases.clear();
+        for (var _iterator3 = _createForOfIteratorHelperLoose(animations), _step3; !(_step3 = _iterator3()).done;) {
+          var _step3$value = _step3.value,
+            id = _step3$value[0],
+            poses = _step3$value[1];
+          for (var _iterator5 = _createForOfIteratorHelperLoose(poses), _step5; !(_step5 = _iterator5()).done;) {
+            var frame = _step5.value;
+            if (frame !== frames.get(id)) frame.destroy();
+          }
         }
-        loafFrames.length = 0;
+        animations.clear();
         pending.clear();
-        for (var _iterator3 = _createForOfIteratorHelperLoose(frames.values()), _step3; !(_step3 = _iterator3()).done;) {
-          var _frame = _step3.value;
+        for (var _iterator4 = _createForOfIteratorHelperLoose(frames.values()), _step4; !(_step4 = _iterator4()).done;) {
+          var _frame = _step4.value;
           _frame.destroy();
         }
         frames.clear();
@@ -1102,6 +1122,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           this.overlay = void 0;
           this.garden = void 0;
           this.placed = void 0;
+          this.hintGhosts = void 0;
           this.dragging = void 0;
           this.visibleHeight = void 0;
           this.layout = {
@@ -1119,12 +1140,14 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           this.graphics = addGraphics(newLayer('Grid', root, visibleWidth, visibleHeight));
           this.highlight = addGraphics(newLayer('HintFill', root, visibleWidth, visibleHeight));
           this.placed = new AnimalLayer(root, 'Placed', visibleWidth, visibleHeight);
+          this.hintGhosts = new AnimalLayer(root, 'HintGhost', visibleWidth, visibleHeight);
           this.dragging = new AnimalLayer(root, 'Drag', visibleWidth, visibleHeight);
           this.overlay = addGraphics(newLayer('BoardOverlay', root, visibleWidth, visibleHeight));
         }
         var _proto2 = BoardView.prototype;
         _proto2.tick = function tick() {
           this.placed.art.tick();
+          this.hintGhosts.art.tick();
           this.dragging.art.tick();
         };
         _proto2.invalidateArt = function invalidateArt() {
@@ -1138,7 +1161,7 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           if (gridChanged || this.artDirty) this.renderGarden(input);
           var placedChanged = gridChanged || this.artDirty || this.placementsChanged(input);
           if (placedChanged) this.renderPlaced(input);
-          if (!prev || gridChanged || prev.hint !== input.hint || prev.palette.accent !== input.palette.accent || ((_input$hint = input.hint) == null ? void 0 : _input$hint.kind) === 'lift' && placedChanged) {
+          if (!prev || gridChanged || prev.hint !== input.hint || prev.hintGhosts !== input.hintGhosts || prev.palette.accent !== input.palette.accent || placedChanged || ((_input$hint = input.hint) == null ? void 0 : _input$hint.kind) === 'lift' && placedChanged) {
             this.renderHint(input);
           }
           var a = prev == null ? void 0 : prev.drag;
@@ -1224,13 +1247,24 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           var _input$hint2, _input$hint3;
           this.highlight.clear();
           this.overlay.clear();
+          this.hintGhosts.begin();
+          var ghostLabels = 0;
+          for (var _iterator2 = _createForOfIteratorHelperLoose(input.hintGhosts), _step2; !(_step2 = _iterator2()).done;) {
+            var _placement2 = _step2.value;
+            var current = input.placements.get(_placement2.uid);
+            if (current && current.rotation === _placement2.rotation && current.anchor[0] === _placement2.anchor[0] && current.anchor[1] === _placement2.anchor[1]) {
+              continue;
+            }
+            ghostLabels += this.drawAnimal(_placement2.uid, _placement2.anchor, _placement2.rotation, input, ghostLabels, 110, false, undefined, this.hintGhosts);
+          }
+          this.hintGhosts.end(ghostLabels);
           var theme = input.palette;
           var layout = this.layout;
           if (((_input$hint2 = input.hint) == null ? void 0 : _input$hint2.kind) === 'place') {
-            for (var _iterator2 = _createForOfIteratorHelperLoose(input.hint.cells), _step2; !(_step2 = _iterator2()).done;) {
-              var _step2$value = _step2.value,
-                cx = _step2$value[0],
-                cy = _step2$value[1];
+            for (var _iterator3 = _createForOfIteratorHelperLoose(input.hint.cells), _step3; !(_step3 = _iterator3()).done;) {
+              var _step3$value = _step3.value,
+                cx = _step3$value[0],
+                cy = _step3$value[1];
               this.highlightCell(cellRectOf(layout, input.hint.anchor[0] + cx, input.hint.anchor[1] + cy), theme.accent);
             }
           } else if (((_input$hint3 = input.hint) == null ? void 0 : _input$hint3.kind) === 'lift') {
@@ -1239,10 +1273,10 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
             if (placement && shape) {
               var _shape$rotations$plac;
               var cells = (_shape$rotations$plac = shape.rotations[placement.rotation]) != null ? _shape$rotations$plac : shape.cells;
-              for (var _iterator3 = _createForOfIteratorHelperLoose(cells), _step3; !(_step3 = _iterator3()).done;) {
-                var _step3$value = _step3.value,
-                  _cx = _step3$value[0],
-                  _cy = _step3$value[1];
+              for (var _iterator4 = _createForOfIteratorHelperLoose(cells), _step4; !(_step4 = _iterator4()).done;) {
+                var _step4$value = _step4.value,
+                  _cx = _step4$value[0],
+                  _cy = _step4$value[1];
                 this.highlightCell(cellRectOf(layout, placement.anchor[0] + _cx, placement.anchor[1] + _cy), theme.accent);
               }
             }
@@ -1270,20 +1304,20 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           var layout = this.layout;
           var labelIndex = 0;
           // 只遮住实际占格，L 形或 T 形拼块的凹处仍可放置。
-          for (var _iterator4 = _createForOfIteratorHelperLoose(input.placements), _step4; !(_step4 = _iterator4()).done;) {
+          for (var _iterator5 = _createForOfIteratorHelperLoose(input.placements), _step5; !(_step5 = _iterator5()).done;) {
             var _input$drag2;
-            var _step4$value = _step4.value,
-              _uid2 = _step4$value[0],
-              placement = _step4$value[1];
+            var _step5$value = _step5.value,
+              _uid2 = _step5$value[0],
+              placement = _step5$value[1];
             if (((_input$drag2 = input.drag) == null ? void 0 : _input$drag2.uid) === _uid2) continue;
             this.visiblePlacements.set(_uid2, placement);
             var shape = input.shapeOf(_uid2);
             if (shape) {
-              for (var _iterator5 = _createForOfIteratorHelperLoose((_shape$rotations$plac2 = shape.rotations[placement.rotation]) != null ? _shape$rotations$plac2 : shape.cells), _step5; !(_step5 = _iterator5()).done;) {
+              for (var _iterator6 = _createForOfIteratorHelperLoose((_shape$rotations$plac2 = shape.rotations[placement.rotation]) != null ? _shape$rotations$plac2 : shape.cells), _step6; !(_step6 = _iterator6()).done;) {
                 var _shape$rotations$plac2;
-                var _step5$value = _step5.value,
-                  x = _step5$value[0],
-                  y = _step5$value[1];
+                var _step6$value = _step6.value,
+                  x = _step6$value[0],
+                  y = _step6$value[1];
                 var rect = cellRectOf(layout, placement.anchor[0] + x, placement.anchor[1] + y);
                 fillRound(g, rect, this.visibleHeight, mix(theme.cell, theme.hole, 0.2), 255, 0);
               }
@@ -1306,10 +1340,10 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
               var dragged = this.dragSpriteRect(input.drag, cells);
               if (input.drag.anchor) {
                 var tint = input.drag.valid ? UI_COLORS.valid : UI_COLORS.invalid;
-                for (var _iterator6 = _createForOfIteratorHelperLoose(cells), _step6; !(_step6 = _iterator6()).done;) {
-                  var _step6$value = _step6.value,
-                    cx = _step6$value[0],
-                    cy = _step6$value[1];
+                for (var _iterator7 = _createForOfIteratorHelperLoose(cells), _step7; !(_step7 = _iterator7()).done;) {
+                  var _step7$value = _step7.value,
+                    cx = _step7$value[0],
+                    cy = _step7$value[1];
                   var rect = cellRectOf(layout, input.drag.anchor[0] + cx, input.drag.anchor[1] + cy);
                   fillRound(g, {
                     x: rect.x + 2,
@@ -1319,10 +1353,10 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
                   }, this.visibleHeight, tint, 150, 10);
                 }
               } else {
-                for (var _iterator7 = _createForOfIteratorHelperLoose(cells), _step7; !(_step7 = _iterator7()).done;) {
-                  var _step7$value = _step7.value,
-                    _cx2 = _step7$value[0],
-                    _cy2 = _step7$value[1];
+                for (var _iterator8 = _createForOfIteratorHelperLoose(cells), _step8; !(_step8 = _iterator8()).done;) {
+                  var _step8$value = _step8.value,
+                    _cx2 = _step8$value[0],
+                    _cy2 = _step8$value[1];
                   var _rect = {
                     x: input.drag.pixel.x + _cx2 * cellSize,
                     y: input.drag.pixel.y + _cy2 * cellSize,
@@ -1352,9 +1386,9 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
          * 画一只动物。返回占用的 Label 数（美术动物为 0）。
          * `rectOverride` 仅拖拽时使用：包围盒左上角跟随手指，不吸附到网格。
          */;
-        _proto2.drawAnimal = function drawAnimal(uid, anchor, rotation, input, labelIndex, alpha, isDrag, rectOverride) {
+        _proto2.drawAnimal = function drawAnimal(uid, anchor, rotation, input, labelIndex, alpha, isDrag, rectOverride, layerOverride) {
           var _shape$rotations$rota;
-          var layer = isDrag ? this.dragging : this.placed;
+          var layer = layerOverride != null ? layerOverride : isDrag ? this.dragging : this.placed;
           var rawUid = isDrag ? uid.replace(/^drag:/, '') : uid;
           var animalId = input.animalIdOf(rawUid);
           var shape = input.shapeOf(rawUid);
@@ -1377,10 +1411,10 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           // 回退：色块 + 每格一个 emoji
           var used = 0;
           var base = animalColor(animalId);
-          for (var _iterator8 = _createForOfIteratorHelperLoose(cells), _step8; !(_step8 = _iterator8()).done;) {
-            var _step8$value = _step8.value,
-              cx = _step8$value[0],
-              cy = _step8$value[1];
+          for (var _iterator9 = _createForOfIteratorHelperLoose(cells), _step9; !(_step9 = _iterator9()).done;) {
+            var _step9$value = _step9.value,
+              cx = _step9$value[0],
+              cy = _step9$value[1];
             var cell = cellRectOf(layout, anchor[0] + cx, anchor[1] + cy);
             if (rectOverride) {
               cell.x = rect.x + cx * layout.cellSize;
@@ -1415,10 +1449,10 @@ System.register("chunks:///_virtual/BoardView.ts", ['./rollupPluginModLoBabelHel
           var g = this.overlay;
           g.strokeColor = colorOf(color);
           g.lineWidth = width;
-          for (var _iterator9 = _createForOfIteratorHelperLoose(cells), _step9; !(_step9 = _iterator9()).done;) {
-            var _step9$value = _step9.value,
-              cx = _step9$value[0],
-              cy = _step9$value[1];
+          for (var _iterator10 = _createForOfIteratorHelperLoose(cells), _step10; !(_step10 = _iterator10()).done;) {
+            var _step10$value = _step10.value,
+              cx = _step10$value[0],
+              cy = _step10$value[1];
             var rect = cellRectOf(this.layout, anchor[0] + cx, anchor[1] + cy);
             var pos = bottomLeft(rect.x, rect.y, rect.height, this.visibleHeight);
             g.roundRect(pos.x + 3, pos.y + 3, rect.width - 6, rect.height - 6, 10);
@@ -1465,8 +1499,8 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
       // 数据源：data/cfg/*.json、data/levels/*.json
       // TODO(doc-gap): 文档把 cfg/levels 放在 assets/resources 并由运行时读取；
       // MVP 改为构建期打包成 TS 模块，换取 Node 可测与同步加载。
-      var GENERATOR_VERSION = exports('GENERATOR_VERSION', "gen-1.0.0");
-      var DATA_VERSION = exports('DATA_VERSION', "1797525876514");
+      var GENERATOR_VERSION = exports('GENERATOR_VERSION', "gen-2.0.0");
+      var DATA_VERSION = exports('DATA_VERSION', "1797572248413");
       var SHAPES = exports('SHAPES', [{
         "id": "S1",
         "cellCount": 1,
@@ -1530,6 +1564,55 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "rotations": [[[1, 0], [2, 0], [0, 1], [1, 1]], [[0, 0], [0, 1], [1, 1], [1, 2]], [[1, 0], [2, 0], [0, 1], [1, 1]], [[0, 0], [0, 1], [1, 1], [1, 2]]],
         "distinctRotationCount": 2,
         "starRating": 3
+      }, {
+        "id": "X5",
+        "cellCount": 5,
+        "cells": [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]],
+        "rotations": [[[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]],
+        "distinctRotationCount": 1,
+        "starRating": 4
+      }, {
+        "id": "U5",
+        "cellCount": 5,
+        "cells": [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+        "rotations": [[[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]], [[0, 0], [1, 0], [0, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]], [[0, 0], [1, 0], [1, 1], [0, 2], [1, 2]]],
+        "distinctRotationCount": 4,
+        "starRating": 4
+      }, {
+        "id": "P5",
+        "cellCount": 5,
+        "cells": [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]],
+        "rotations": [[[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], [[0, 0], [1, 0], [2, 0], [1, 1], [2, 1]], [[1, 0], [0, 1], [1, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1]]],
+        "distinctRotationCount": 4,
+        "starRating": 4
+      }, {
+        "id": "I5",
+        "cellCount": 5,
+        "cells": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]],
+        "rotations": [[[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]], [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]]],
+        "distinctRotationCount": 2,
+        "starRating": 4
+      }, {
+        "id": "V5",
+        "cellCount": 5,
+        "cells": [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]],
+        "rotations": [[[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]], [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]], [[2, 0], [2, 1], [0, 2], [1, 2], [2, 2]]],
+        "distinctRotationCount": 4,
+        "starRating": 4
+      }, {
+        "id": "H6",
+        "cellCount": 6,
+        "cells": [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]],
+        "rotations": [[[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]]],
+        "distinctRotationCount": 2,
+        "starRating": 5
+      }, {
+        "id": "P8",
+        "cellCount": 8,
+        "cells": [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]],
+        "rotations": [[[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]], [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2]], [[1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]], [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]]],
+        "distinctRotationCount": 4,
+        "starRating": 5
       }]);
       var ANIMALS = exports('ANIMALS', [{
         "id": "A01",
@@ -1603,6 +1686,48 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "shapeId": "T4",
         "firstLevel": 18,
         "emoji": "🐧"
+      }, {
+        "id": "A14",
+        "name": "松鼠",
+        "shapeId": "X5",
+        "firstLevel": 31,
+        "emoji": "🐿️"
+      }, {
+        "id": "A15",
+        "name": "浣熊",
+        "shapeId": "U5",
+        "firstLevel": 32,
+        "emoji": "🦝"
+      }, {
+        "id": "A16",
+        "name": "水獭",
+        "shapeId": "P5",
+        "firstLevel": 33,
+        "emoji": "🦦"
+      }, {
+        "id": "A17",
+        "name": "长颈鹿",
+        "shapeId": "I5",
+        "firstLevel": 34,
+        "emoji": "🦒"
+      }, {
+        "id": "A18",
+        "name": "考拉",
+        "shapeId": "V5",
+        "firstLevel": 35,
+        "emoji": "🐨"
+      }, {
+        "id": "A19",
+        "name": "大象",
+        "shapeId": "H6",
+        "firstLevel": 41,
+        "emoji": "🐘"
+      }, {
+        "id": "A20",
+        "name": "鲸鱼",
+        "shapeId": "P8",
+        "firstLevel": 42,
+        "emoji": "🐋"
       }]);
       var SKINS = exports('SKINS', [{
         "id": "SK1",
@@ -1702,7 +1827,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "staminaRegenSec": 1800,
         "freeUndo": 3,
         "ad04UndoGrant": 3,
-        "freeHint": 1,
+        "freeHint": 100,
         "leafFirstClear": 10,
         "leafReplayByStars": [3, 6, 10],
         "leafChallengeBonus": 5,
@@ -1740,6 +1865,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "settings.music": "音乐",
         "settings.sfx": "音效",
         "settings.haptics": "震动",
+        "settings.freeJump": "任意跳关",
         "settings.editor": "关卡编辑器（开发）",
         "skin.owned": "已拥有",
         "skin.equipped": "使用中",
@@ -1796,355 +1922,406 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "chapter": 1,
         "rows": 3,
         "cols": 3,
-        "mask": ["...", "...", "#.."],
+        "mask": ["...", ".#.", "..."],
         "animals": [{
           "uid": "L001-01",
-          "animalId": "A08"
-        }, {
-          "uid": "L001-02",
           "animalId": "A06"
         }, {
+          "uid": "L001-02",
+          "animalId": "A07"
+        }, {
           "uid": "L001-03",
-          "animalId": "A01"
+          "animalId": "A04"
         }],
         "timeLimit": 18,
         "parTime": 10,
-        "difficulty": 4.265,
+        "difficulty": 2.565,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2853197669,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2930982604,
         "solutions": [[{
           "uid": "L001-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L001-02",
           "rotation": 1,
           "anchor": [2, 0]
         }, {
+          "uid": "L001-02",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }, {
           "uid": "L001-03",
           "rotation": 0,
-          "anchor": [1, 2]
+          "anchor": [0, 0]
         }], [{
           "uid": "L001-01",
           "rotation": 0,
-          "anchor": [1, 1]
+          "anchor": [0, 0]
         }, {
           "uid": "L001-02",
           "rotation": 0,
-          "anchor": [0, 0]
+          "anchor": [0, 1]
         }, {
           "uid": "L001-03",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }]]
+          "rotation": 1,
+          "anchor": [2, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 8,
+          "nodes": 23,
+          "solutionCount": 8,
+          "shapeComplexity": 1.6666666666666667,
+          "holeRatio": 0.11111111111111116
+        }
       }, {
         "id": "L002",
         "chapter": 1,
         "rows": 3,
         "cols": 3,
-        "mask": ["#..", "...", "..."],
+        "mask": ["...", "...", ".#."],
         "animals": [{
           "uid": "L002-01",
-          "animalId": "A08"
+          "animalId": "A06"
         }, {
           "uid": "L002-02",
           "animalId": "A07"
         }, {
           "uid": "L002-03",
           "animalId": "A01"
+        }, {
+          "uid": "L002-04",
+          "animalId": "A01"
         }],
         "timeLimit": 18,
         "parTime": 10,
-        "difficulty": 4.265,
+        "difficulty": 2.621,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 315549058,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2018692497,
         "solutions": [[{
           "uid": "L002-01",
-          "rotation": 0,
-          "anchor": [1, 0]
+          "rotation": 1,
+          "anchor": [0, 0]
         }, {
           "uid": "L002-02",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L002-03",
-          "rotation": 0,
-          "anchor": [2, 2]
-        }], [{
-          "uid": "L002-01",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L002-02",
-          "rotation": 2,
+          "rotation": 3,
           "anchor": [1, 0]
         }, {
           "uid": "L002-03",
           "rotation": 0,
           "anchor": [2, 2]
-        }]]
+        }, {
+          "uid": "L002-04",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 8,
+          "nodes": 81,
+          "solutionCount": 24,
+          "shapeComplexity": 1.5,
+          "holeRatio": 0.11111111111111116
+        }
       }, {
         "id": "L003",
         "chapter": 1,
         "rows": 3,
         "cols": 3,
-        "mask": ["...", "...", "..."],
+        "mask": ["#..", "...", "..."],
         "animals": [{
           "uid": "L003-01",
-          "animalId": "A08"
+          "animalId": "A07"
         }, {
           "uid": "L003-02",
-          "animalId": "A06"
+          "animalId": "A07"
         }, {
           "uid": "L003-03",
           "animalId": "A01"
         }, {
           "uid": "L003-04",
-          "animalId": "A01"
+          "animalId": "A02"
         }],
         "timeLimit": 18,
         "parTime": 10,
-        "difficulty": 1.868,
+        "difficulty": 2.686,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2399151627,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3722213730,
         "solutions": [[{
           "uid": "L003-01",
-          "rotation": 0,
-          "anchor": [0, 0]
+          "rotation": 1,
+          "anchor": [1, 0]
         }, {
           "uid": "L003-02",
-          "rotation": 0,
-          "anchor": [0, 2]
+          "rotation": 3,
+          "anchor": [1, 1]
         }, {
           "uid": "L003-03",
           "rotation": 0,
-          "anchor": [2, 0]
+          "anchor": [0, 1]
         }, {
           "uid": "L003-04",
           "rotation": 0,
-          "anchor": [2, 1]
-        }]]
+          "anchor": [0, 2]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 8,
+          "nodes": 122,
+          "solutionCount": 32,
+          "shapeComplexity": 1.5,
+          "holeRatio": 0.11111111111111116
+        }
       }, {
         "id": "L004",
-        "chapter": 1,
-        "rows": 3,
-        "cols": 3,
-        "mask": ["...", "...", "..."],
-        "animals": [{
-          "uid": "L004-01",
-          "animalId": "A08"
-        }, {
-          "uid": "L004-02",
-          "animalId": "A06"
-        }, {
-          "uid": "L004-03",
-          "animalId": "A02"
-        }, {
-          "uid": "L004-04",
-          "animalId": "A02"
-        }],
-        "timeLimit": 18,
-        "parTime": 10,
-        "difficulty": 1.868,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2051885514,
-        "solutions": [[{
-          "uid": "L004-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L004-02",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L004-03",
-          "rotation": 0,
-          "anchor": [2, 0]
-        }, {
-          "uid": "L004-04",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }]]
-      }, {
-        "id": "L005",
         "chapter": 1,
         "rows": 4,
         "cols": 3,
         "mask": ["...", "...", "...", ".##"],
         "animals": [{
-          "uid": "L005-01",
-          "animalId": "A10"
-        }, {
-          "uid": "L005-02",
+          "uid": "L004-01",
           "animalId": "A06"
         }, {
-          "uid": "L005-03",
+          "uid": "L004-02",
+          "animalId": "A07"
+        }, {
+          "uid": "L004-03",
           "animalId": "A04"
         }, {
-          "uid": "L005-04",
-          "animalId": "A02"
+          "uid": "L004-04",
+          "animalId": "A04"
         }],
         "timeLimit": 20,
         "parTime": 11,
-        "difficulty": 3.559,
+        "difficulty": 2.76,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 3753085250,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2741799130,
+        "solutions": [[{
+          "uid": "L004-01",
+          "rotation": 1,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L004-02",
+          "rotation": 1,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L004-03",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L004-04",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 10,
+          "nodes": 93,
+          "solutionCount": 20,
+          "shapeComplexity": 1.5,
+          "holeRatio": 0.16666666666666663
+        }
+      }, {
+        "id": "L005",
+        "chapter": 1,
+        "rows": 3,
+        "cols": 4,
+        "mask": ["....", "....", ".#.."],
+        "animals": [{
+          "uid": "L005-01",
+          "animalId": "A06"
+        }, {
+          "uid": "L005-02",
+          "animalId": "A07"
+        }, {
+          "uid": "L005-03",
+          "animalId": "A07"
+        }, {
+          "uid": "L005-04",
+          "animalId": "A04"
+        }],
+        "timeLimit": 22,
+        "parTime": 12,
+        "difficulty": 2.831,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1173042568,
         "solutions": [[{
           "uid": "L005-01",
           "rotation": 1,
           "anchor": [0, 0]
         }, {
           "uid": "L005-02",
-          "rotation": 1,
+          "rotation": 0,
           "anchor": [1, 0]
         }, {
           "uid": "L005-03",
-          "rotation": 1,
-          "anchor": [2, 0]
+          "rotation": 3,
+          "anchor": [2, 1]
         }, {
           "uid": "L005-04",
           "rotation": 0,
-          "anchor": [2, 2]
-        }]]
+          "anchor": [2, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 11,
+          "nodes": 109,
+          "solutionCount": 16,
+          "shapeComplexity": 1.75,
+          "holeRatio": 0.08333333333333337
+        }
       }, {
         "id": "L006",
         "chapter": 1,
         "rows": 4,
-        "cols": 3,
-        "mask": ["..#", "...", "...", "#.."],
+        "cols": 4,
+        "mask": ["...#", "....", "#..#", "...#"],
         "animals": [{
           "uid": "L006-01",
-          "animalId": "A06"
+          "animalId": "A07"
         }, {
           "uid": "L006-02",
-          "animalId": "A06"
+          "animalId": "A07"
         }, {
           "uid": "L006-03",
           "animalId": "A04"
         }, {
           "uid": "L006-04",
-          "animalId": "A01"
+          "animalId": "A04"
         }, {
           "uid": "L006-05",
           "animalId": "A01"
+        }, {
+          "uid": "L006-06",
+          "animalId": "A02"
         }],
-        "timeLimit": 20,
-        "parTime": 11,
-        "difficulty": 2.56,
+        "timeLimit": 23,
+        "parTime": 13,
+        "difficulty": 2.888,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 1991418086,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3133447191,
         "solutions": [[{
           "uid": "L006-01",
-          "rotation": 0,
-          "anchor": [0, 1]
+          "rotation": 1,
+          "anchor": [2, 1]
         }, {
           "uid": "L006-02",
           "rotation": 0,
-          "anchor": [0, 2]
+          "anchor": [0, 0]
         }, {
           "uid": "L006-03",
           "rotation": 0,
-          "anchor": [0, 0]
+          "anchor": [1, 0]
         }, {
           "uid": "L006-04",
-          "rotation": 0,
-          "anchor": [1, 3]
+          "rotation": 1,
+          "anchor": [1, 2]
         }, {
           "uid": "L006-05",
           "rotation": 0,
           "anchor": [2, 3]
-        }]]
+        }, {
+          "uid": "L006-06",
+          "rotation": 0,
+          "anchor": [0, 3]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 12,
+          "nodes": 143,
+          "solutionCount": 32,
+          "shapeComplexity": 1.3333333333333333,
+          "holeRatio": 0.25
+        }
       }, {
         "id": "L007",
         "chapter": 1,
-        "rows": 3,
+        "rows": 4,
         "cols": 4,
-        "mask": ["....", ".#..", "...."],
+        "mask": ["...#", "....", "....", "#..."],
         "animals": [{
           "uid": "L007-01",
-          "animalId": "A10"
+          "animalId": "A06"
         }, {
           "uid": "L007-02",
           "animalId": "A06"
         }, {
           "uid": "L007-03",
-          "animalId": "A04"
+          "animalId": "A07"
         }, {
           "uid": "L007-04",
-          "animalId": "A01"
+          "animalId": "A07"
         }, {
           "uid": "L007-05",
-          "animalId": "A02"
+          "animalId": "A04"
         }],
-        "timeLimit": 22,
-        "parTime": 12,
-        "difficulty": 2.356,
+        "timeLimit": 27,
+        "parTime": 15,
+        "difficulty": 2.982,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 644396005,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3367364882,
         "solutions": [[{
           "uid": "L007-01",
-          "rotation": 0,
-          "anchor": [0, 0]
+          "rotation": 1,
+          "anchor": [3, 1]
         }, {
           "uid": "L007-02",
-          "rotation": 0,
-          "anchor": [0, 2]
+          "rotation": 1,
+          "anchor": [0, 0]
         }, {
           "uid": "L007-03",
-          "rotation": 0,
-          "anchor": [2, 1]
+          "rotation": 1,
+          "anchor": [1, 0]
         }, {
           "uid": "L007-04",
-          "rotation": 0,
-          "anchor": [0, 1]
+          "rotation": 3,
+          "anchor": [1, 1]
         }, {
           "uid": "L007-05",
           "rotation": 0,
-          "anchor": [3, 2]
-        }]]
+          "anchor": [1, 3]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 14,
+          "nodes": 169,
+          "solutionCount": 32,
+          "shapeComplexity": 1.8,
+          "holeRatio": 0.125
+        }
       }, {
         "id": "L008",
         "chapter": 1,
-        "rows": 3,
+        "rows": 4,
         "cols": 4,
-        "mask": ["...#", "....", "...."],
+        "mask": [".##.", "....", ".#..", "...."],
         "animals": [{
           "uid": "L008-01",
-          "animalId": "A08"
+          "animalId": "A06"
         }, {
           "uid": "L008-02",
           "animalId": "A07"
         }, {
           "uid": "L008-03",
-          "animalId": "A04"
+          "animalId": "A07"
         }, {
           "uid": "L008-04",
-          "animalId": "A01"
+          "animalId": "A04"
         }, {
           "uid": "L008-05",
-          "animalId": "A01"
+          "animalId": "A04"
         }],
-        "timeLimit": 22,
-        "parTime": 12,
-        "difficulty": 2.256,
+        "timeLimit": 25,
+        "parTime": 14,
+        "difficulty": 3.033,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 1459727958,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1615988086,
         "solutions": [[{
           "uid": "L008-01",
-          "rotation": 0,
-          "anchor": [0, 0]
+          "rotation": 1,
+          "anchor": [3, 0]
         }, {
           "uid": "L008-02",
           "rotation": 0,
-          "anchor": [2, 0]
+          "anchor": [2, 2]
         }, {
           "uid": "L008-03",
           "rotation": 0,
@@ -2152,30 +2329,37 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         }, {
           "uid": "L008-04",
           "rotation": 0,
-          "anchor": [2, 2]
+          "anchor": [1, 1]
         }, {
           "uid": "L008-05",
-          "rotation": 0,
-          "anchor": [3, 2]
-        }]]
+          "rotation": 1,
+          "anchor": [0, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 13,
+          "nodes": 230,
+          "solutionCount": 28,
+          "shapeComplexity": 1.6,
+          "holeRatio": 0.1875
+        }
       }, {
         "id": "L009",
         "chapter": 1,
-        "rows": 3,
+        "rows": 4,
         "cols": 4,
-        "mask": ["....", "....", "...."],
+        "mask": ["....", "..##", "...#", "...."],
         "animals": [{
           "uid": "L009-01",
-          "animalId": "A08"
+          "animalId": "A06"
         }, {
           "uid": "L009-02",
           "animalId": "A07"
         }, {
           "uid": "L009-03",
-          "animalId": "A04"
+          "animalId": "A07"
         }, {
           "uid": "L009-04",
-          "animalId": "A01"
+          "animalId": "A04"
         }, {
           "uid": "L009-05",
           "animalId": "A02"
@@ -2183,1643 +2367,4856 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
           "uid": "L009-06",
           "animalId": "A03"
         }],
-        "timeLimit": 23,
-        "parTime": 13,
-        "difficulty": 1.925,
+        "timeLimit": 25,
+        "parTime": 14,
+        "difficulty": 3.1,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 247053517,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3030676880,
         "solutions": [[{
           "uid": "L009-01",
-          "rotation": 0,
+          "rotation": 1,
           "anchor": [0, 0]
+        }, {
+          "uid": "L009-02",
+          "rotation": 1,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L009-03",
+          "rotation": 1,
+          "anchor": [1, 2]
         }, {
           "uid": "L009-04",
           "rotation": 0,
-          "anchor": [2, 0]
-        }, {
-          "uid": "L009-02",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }, {
-          "uid": "L009-03",
-          "rotation": 0,
-          "anchor": [0, 2]
+          "anchor": [2, 3]
         }, {
           "uid": "L009-05",
           "rotation": 0,
-          "anchor": [3, 0]
+          "anchor": [0, 3]
         }, {
           "uid": "L009-06",
           "rotation": 0,
-          "anchor": [3, 1]
-        }]]
+          "anchor": [3, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 13,
+          "nodes": 377,
+          "solutionCount": 32,
+          "shapeComplexity": 1.5,
+          "holeRatio": 0.1875
+        }
       }, {
         "id": "L010",
         "chapter": 1,
         "rows": 4,
-        "cols": 3,
-        "mask": ["...", "...", "...", "..."],
+        "cols": 4,
+        "mask": ["....", "....", "..##", "...."],
         "animals": [{
           "uid": "L010-01",
           "animalId": "A06"
         }, {
           "uid": "L010-02",
-          "animalId": "A07"
+          "animalId": "A06"
         }, {
           "uid": "L010-03",
-          "animalId": "A04"
+          "animalId": "A07"
         }, {
           "uid": "L010-04",
-          "animalId": "A04"
+          "animalId": "A07"
         }, {
           "uid": "L010-05",
-          "animalId": "A01"
-        }, {
-          "uid": "L010-06",
-          "animalId": "A03"
+          "animalId": "A04"
         }],
-        "timeLimit": 23,
-        "parTime": 13,
-        "difficulty": 2.033,
+        "timeLimit": 27,
+        "parTime": 15,
+        "difficulty": 3.153,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 181704215,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 196369588,
         "solutions": [[{
+          "uid": "L010-01",
+          "rotation": 0,
+          "anchor": [1, 1]
+        }, {
+          "uid": "L010-02",
+          "rotation": 0,
+          "anchor": [1, 3]
+        }, {
+          "uid": "L010-03",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L010-04",
+          "rotation": 1,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L010-05",
+          "rotation": 0,
+          "anchor": [2, 0]
+        }], [{
           "uid": "L010-01",
           "rotation": 0,
           "anchor": [0, 0]
         }, {
-          "uid": "L010-05",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L010-06",
-          "rotation": 0,
-          "anchor": [1, 1]
-        }, {
-          "uid": "L010-03",
+          "uid": "L010-02",
           "rotation": 0,
           "anchor": [1, 3]
         }, {
-          "uid": "L010-02",
+          "uid": "L010-04",
           "rotation": 1,
           "anchor": [0, 2]
         }, {
-          "uid": "L010-04",
-          "rotation": 1,
-          "anchor": [2, 1]
-        }]]
+          "uid": "L010-03",
+          "rotation": 3,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L010-05",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 14,
+          "nodes": 352,
+          "solutionCount": 24,
+          "shapeComplexity": 1.8,
+          "holeRatio": 0.125
+        }
       }, {
         "id": "L011",
         "chapter": 2,
         "rows": 4,
         "cols": 4,
-        "mask": ["....", "....", "....", "...."],
+        "mask": ["....", ".#..", "....", "...."],
         "animals": [{
           "uid": "L011-01",
-          "animalId": "A10"
+          "animalId": "A08"
         }, {
           "uid": "L011-02",
-          "animalId": "A07"
+          "animalId": "A09"
         }, {
           "uid": "L011-03",
-          "animalId": "A04"
+          "animalId": "A06"
         }, {
           "uid": "L011-04",
           "animalId": "A04"
         }, {
           "uid": "L011-05",
-          "animalId": "A04"
-        }, {
-          "uid": "L011-06",
-          "animalId": "A01"
-        }, {
-          "uid": "L011-07",
           "animalId": "A02"
         }, {
-          "uid": "L011-08",
+          "uid": "L011-06",
           "animalId": "A03"
         }],
         "timeLimit": 29,
         "parTime": 16,
-        "difficulty": 2.325,
+        "difficulty": 3.221,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2955641654,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1679553561,
         "solutions": [[{
           "uid": "L011-01",
+          "rotation": 0,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L011-02",
+          "rotation": 1,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L011-03",
+          "rotation": 1,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L011-04",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L011-05",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L011-06",
+          "rotation": 0,
+          "anchor": [3, 3]
+        }], [{
+          "uid": "L011-01",
+          "rotation": 0,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L011-03",
+          "rotation": 1,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L011-04",
           "rotation": 0,
           "anchor": [0, 0]
         }, {
           "uid": "L011-06",
           "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L011-07",
-          "rotation": 0,
-          "anchor": [1, 1]
-        }, {
-          "uid": "L011-08",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }, {
-          "uid": "L011-03",
-          "rotation": 0,
-          "anchor": [0, 2]
+          "anchor": [3, 3]
         }, {
           "uid": "L011-02",
           "rotation": 0,
-          "anchor": [2, 2]
-        }, {
-          "uid": "L011-04",
-          "rotation": 0,
-          "anchor": [0, 3]
+          "anchor": [1, 2]
         }, {
           "uid": "L011-05",
-          "rotation": 1,
-          "anchor": [3, 1]
-        }]]
+          "rotation": 0,
+          "anchor": [1, 2]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 15,
+          "nodes": 661,
+          "solutionCount": 22,
+          "shapeComplexity": 1.6666666666666667,
+          "holeRatio": 0.0625
+        }
       }, {
         "id": "L012",
         "chapter": 2,
         "rows": 4,
-        "cols": 5,
-        "mask": [".....", "#.#..", "..#..", "....."],
+        "cols": 4,
+        "mask": ["....", "....", "....", "...#"],
         "animals": [{
           "uid": "L012-01",
-          "animalId": "A08"
+          "animalId": "A09"
         }, {
           "uid": "L012-02",
-          "animalId": "A10"
+          "animalId": "A09"
         }, {
           "uid": "L012-03",
-          "animalId": "A07"
+          "animalId": "A10"
         }, {
           "uid": "L012-04",
-          "animalId": "A04"
+          "animalId": "A01"
         }, {
           "uid": "L012-05",
-          "animalId": "A01"
-        }, {
-          "uid": "L012-06",
-          "animalId": "A01"
-        }, {
-          "uid": "L012-07",
           "animalId": "A02"
         }, {
-          "uid": "L012-08",
+          "uid": "L012-06",
           "animalId": "A03"
         }],
-        "timeLimit": 31,
-        "parTime": 17,
-        "difficulty": 3.419,
+        "timeLimit": 29,
+        "parTime": 16,
+        "difficulty": 3.28,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 934800493,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1593430857,
         "solutions": [[{
           "uid": "L012-01",
           "rotation": 0,
-          "anchor": [3, 0]
+          "anchor": [1, 2]
         }, {
           "uid": "L012-02",
           "rotation": 0,
-          "anchor": [0, 3]
+          "anchor": [1, 0]
         }, {
           "uid": "L012-03",
           "rotation": 1,
-          "anchor": [1, 0]
+          "anchor": [0, 0]
         }, {
           "uid": "L012-04",
           "rotation": 0,
-          "anchor": [0, 2]
+          "anchor": [1, 2]
         }, {
           "uid": "L012-05",
           "rotation": 0,
-          "anchor": [0, 0]
+          "anchor": [3, 1]
         }, {
           "uid": "L012-06",
           "rotation": 0,
-          "anchor": [3, 2]
-        }, {
-          "uid": "L012-07",
-          "rotation": 0,
-          "anchor": [4, 2]
-        }, {
-          "uid": "L012-08",
-          "rotation": 0,
-          "anchor": [4, 3]
-        }]]
+          "anchor": [1, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 15,
+          "nodes": 804,
+          "solutionCount": 32,
+          "shapeComplexity": 1.8333333333333333,
+          "holeRatio": 0.0625
+        }
       }, {
         "id": "L013",
         "chapter": 2,
         "rows": 5,
-        "cols": 4,
-        "mask": ["....", "....", "#...", "##..", "...."],
+        "cols": 5,
+        "mask": ["#..##", "#...#", ".....", "#....", "....."],
         "animals": [{
           "uid": "L013-01",
-          "animalId": "A08"
+          "animalId": "A09"
         }, {
           "uid": "L013-02",
-          "animalId": "A06"
+          "animalId": "A10"
         }, {
           "uid": "L013-03",
-          "animalId": "A07"
+          "animalId": "A06"
         }, {
           "uid": "L013-04",
-          "animalId": "A04"
+          "animalId": "A07"
         }, {
           "uid": "L013-05",
           "animalId": "A04"
         }, {
           "uid": "L013-06",
-          "animalId": "A01"
+          "animalId": "A04"
         }, {
           "uid": "L013-07",
-          "animalId": "A02"
+          "animalId": "A01"
+        }],
+        "timeLimit": 34,
+        "parTime": 19,
+        "difficulty": 3.343,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 501086924,
+        "solutions": [[{
+          "uid": "L013-01",
+          "rotation": 0,
+          "anchor": [1, 1]
         }, {
-          "uid": "L013-08",
+          "uid": "L013-02",
+          "rotation": 0,
+          "anchor": [1, 3]
+        }, {
+          "uid": "L013-03",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L013-04",
+          "rotation": 1,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L013-05",
+          "rotation": 0,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L013-06",
+          "rotation": 0,
+          "anchor": [3, 4]
+        }, {
+          "uid": "L013-07",
+          "rotation": 0,
+          "anchor": [0, 2]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 19,
+          "nodes": 382,
+          "solutionCount": 32,
+          "shapeComplexity": 1.7142857142857142,
+          "holeRatio": 0.24
+        }
+      }, {
+        "id": "L014",
+        "chapter": 2,
+        "rows": 4,
+        "cols": 5,
+        "mask": [".....", ".....", "#.#.#", "....."],
+        "animals": [{
+          "uid": "L014-01",
+          "animalId": "A09"
+        }, {
+          "uid": "L014-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L014-03",
+          "animalId": "A10"
+        }, {
+          "uid": "L014-04",
+          "animalId": "A07"
+        }, {
+          "uid": "L014-05",
+          "animalId": "A03"
+        }, {
+          "uid": "L014-06",
           "animalId": "A03"
         }],
         "timeLimit": 31,
         "parTime": 17,
-        "difficulty": 3.421,
+        "difficulty": 3.464,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 1162964516,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 924736516,
         "solutions": [[{
-          "uid": "L013-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L013-02",
-          "rotation": 0,
-          "anchor": [1, 2]
-        }, {
-          "uid": "L013-03",
-          "rotation": 0,
+          "uid": "L014-01",
+          "rotation": 1,
           "anchor": [2, 0]
         }, {
-          "uid": "L013-04",
-          "rotation": 0,
-          "anchor": [2, 3]
-        }, {
-          "uid": "L013-05",
-          "rotation": 0,
-          "anchor": [0, 4]
-        }, {
-          "uid": "L013-06",
-          "rotation": 0,
-          "anchor": [3, 0]
-        }, {
-          "uid": "L013-07",
-          "rotation": 0,
-          "anchor": [2, 4]
-        }, {
-          "uid": "L013-08",
-          "rotation": 0,
-          "anchor": [3, 4]
-        }]]
-      }, {
-        "id": "L014",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 4,
-        "mask": ["....", "...#", ".#..", "....", "...."],
-        "animals": [{
-          "uid": "L014-01",
-          "animalId": "A09"
-        }, {
           "uid": "L014-02",
-          "animalId": "A09"
-        }, {
-          "uid": "L014-03",
-          "animalId": "A07"
-        }, {
-          "uid": "L014-04",
-          "animalId": "A04"
-        }, {
-          "uid": "L014-05",
-          "animalId": "A04"
-        }, {
-          "uid": "L014-06",
-          "animalId": "A02"
-        }, {
-          "uid": "L014-07",
-          "animalId": "A02"
-        }, {
-          "uid": "L014-08",
-          "animalId": "A03"
-        }],
-        "timeLimit": 32,
-        "parTime": 18,
-        "difficulty": 3.821,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 1431799628,
-        "solutions": [[{
-          "uid": "L014-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L014-02",
-          "rotation": 0,
-          "anchor": [1, 2]
-        }, {
-          "uid": "L014-03",
-          "rotation": 3,
-          "anchor": [2, 3]
-        }, {
-          "uid": "L014-04",
-          "rotation": 0,
-          "anchor": [0, 4]
-        }, {
-          "uid": "L014-05",
           "rotation": 1,
-          "anchor": [0, 2]
+          "anchor": [0, 0]
+        }, {
+          "uid": "L014-03",
+          "rotation": 0,
+          "anchor": [1, 3]
+        }, {
+          "uid": "L014-04",
+          "rotation": 2,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L014-05",
+          "rotation": 0,
+          "anchor": [1, 0]
         }, {
           "uid": "L014-06",
           "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L014-07",
-          "rotation": 0,
-          "anchor": [3, 0]
-        }, {
-          "uid": "L014-08",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }]]
+          "anchor": [0, 3]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 17,
+          "nodes": 373,
+          "solutionCount": 8,
+          "shapeComplexity": 2,
+          "holeRatio": 0.15000000000000002
+        }
       }, {
         "id": "L015",
         "chapter": 2,
         "rows": 5,
-        "cols": 4,
-        "mask": ["....", "....", "..#.", "....", "...."],
+        "cols": 5,
+        "mask": ["....#", ".....", "...#.", "...#.", "..#.."],
         "animals": [{
           "uid": "L015-01",
           "animalId": "A08"
         }, {
           "uid": "L015-02",
-          "animalId": "A09"
+          "animalId": "A08"
         }, {
           "uid": "L015-03",
           "animalId": "A09"
         }, {
           "uid": "L015-04",
-          "animalId": "A07"
+          "animalId": "A10"
         }, {
           "uid": "L015-05",
-          "animalId": "A02"
+          "animalId": "A07"
         }, {
           "uid": "L015-06",
-          "animalId": "A02"
-        }, {
-          "uid": "L015-07",
-          "animalId": "A03"
-        }, {
-          "uid": "L015-08",
-          "animalId": "A03"
+          "animalId": "A04"
         }],
-        "timeLimit": 34,
-        "parTime": 19,
-        "difficulty": 3.905,
+        "timeLimit": 38,
+        "parTime": 21,
+        "difficulty": 3.527,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 3046456043,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1081014701,
         "solutions": [[{
           "uid": "L015-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L015-02",
           "rotation": 0,
           "anchor": [0, 3]
         }, {
+          "uid": "L015-02",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }, {
           "uid": "L015-03",
           "rotation": 1,
-          "anchor": [2, 0]
+          "anchor": [3, 0]
         }, {
           "uid": "L015-04",
           "rotation": 1,
-          "anchor": [0, 2]
+          "anchor": [2, 0]
         }, {
           "uid": "L015-05",
-          "rotation": 0,
-          "anchor": [3, 0]
+          "rotation": 3,
+          "anchor": [3, 3]
         }, {
           "uid": "L015-06",
           "rotation": 0,
+          "anchor": [0, 0]
+        }], [{
+          "uid": "L015-01",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L015-03",
+          "rotation": 1,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L015-04",
+          "rotation": 1,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L015-05",
+          "rotation": 3,
           "anchor": [3, 3]
         }, {
-          "uid": "L015-07",
+          "uid": "L015-02",
           "rotation": 0,
-          "anchor": [2, 4]
+          "anchor": [0, 2]
         }, {
-          "uid": "L015-08",
+          "uid": "L015-06",
           "rotation": 0,
-          "anchor": [3, 4]
-        }]]
+          "anchor": [0, 4]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 21,
+          "nodes": 314,
+          "solutionCount": 8,
+          "shapeComplexity": 2,
+          "holeRatio": 0.16000000000000003
+        }
       }, {
         "id": "L016",
         "chapter": 2,
-        "rows": 4,
+        "rows": 5,
         "cols": 5,
-        "mask": [".....", ".....", ".....", "....."],
+        "mask": ["...#.", "...#.", "...#.", ".....", "....."],
         "animals": [{
           "uid": "L016-01",
-          "animalId": "A08"
+          "animalId": "A10"
         }, {
           "uid": "L016-02",
-          "animalId": "A11"
+          "animalId": "A10"
         }, {
           "uid": "L016-03",
-          "animalId": "A12"
+          "animalId": "A10"
         }, {
           "uid": "L016-04",
           "animalId": "A07"
         }, {
           "uid": "L016-05",
-          "animalId": "A01"
+          "animalId": "A07"
         }, {
           "uid": "L016-06",
-          "animalId": "A02"
+          "animalId": "A07"
         }, {
           "uid": "L016-07",
-          "animalId": "A02"
-        }, {
-          "uid": "L016-08",
-          "animalId": "A02"
-        }, {
-          "uid": "L016-09",
-          "animalId": "A03"
+          "animalId": "A01"
         }],
-        "timeLimit": 36,
-        "parTime": 20,
-        "difficulty": 3.476,
+        "timeLimit": 40,
+        "parTime": 22,
+        "difficulty": 3.597,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 3626916308,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 176916670,
         "solutions": [[{
           "uid": "L016-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L016-05",
-          "rotation": 0,
+          "rotation": 1,
           "anchor": [2, 0]
         }, {
-          "uid": "L016-06",
-          "rotation": 0,
-          "anchor": [3, 0]
-        }, {
-          "uid": "L016-07",
-          "rotation": 0,
-          "anchor": [4, 0]
-        }, {
-          "uid": "L016-08",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }, {
           "uid": "L016-02",
-          "rotation": 1,
-          "anchor": [0, 2]
+          "rotation": 0,
+          "anchor": [1, 4]
         }, {
           "uid": "L016-03",
-          "rotation": 2,
-          "anchor": [2, 2]
+          "rotation": 1,
+          "anchor": [4, 0]
         }, {
           "uid": "L016-04",
           "rotation": 2,
-          "anchor": [3, 1]
+          "anchor": [0, 0]
         }, {
-          "uid": "L016-09",
+          "uid": "L016-05",
+          "rotation": 1,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L016-06",
           "rotation": 0,
-          "anchor": [1, 3]
-        }]]
+          "anchor": [0, 1]
+        }, {
+          "uid": "L016-07",
+          "rotation": 0,
+          "anchor": [3, 3]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 22,
+          "nodes": 1310,
+          "solutionCount": 32,
+          "shapeComplexity": 1.8571428571428572,
+          "holeRatio": 0.12
+        }
       }, {
         "id": "L017",
         "chapter": 2,
-        "rows": 4,
+        "rows": 5,
         "cols": 5,
-        "mask": [".....", ".....", ".....", "....."],
+        "mask": [".....", ".....", "#....", ".....", "...#."],
         "animals": [{
           "uid": "L017-01",
-          "animalId": "A10"
+          "animalId": "A08"
         }, {
           "uid": "L017-02",
-          "animalId": "A12"
+          "animalId": "A10"
         }, {
           "uid": "L017-03",
-          "animalId": "A12"
+          "animalId": "A10"
         }, {
           "uid": "L017-04",
-          "animalId": "A04"
+          "animalId": "A06"
         }, {
           "uid": "L017-05",
-          "animalId": "A04"
+          "animalId": "A07"
         }, {
           "uid": "L017-06",
-          "animalId": "A01"
+          "animalId": "A07"
         }, {
           "uid": "L017-07",
-          "animalId": "A02"
-        }, {
-          "uid": "L017-08",
-          "animalId": "A02"
-        }, {
-          "uid": "L017-09",
-          "animalId": "A03"
+          "animalId": "A04"
         }],
-        "timeLimit": 36,
-        "parTime": 20,
-        "difficulty": 3.651,
+        "timeLimit": 41,
+        "parTime": 23,
+        "difficulty": 3.649,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2528277441,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 299780997,
         "solutions": [[{
           "uid": "L017-01",
           "rotation": 0,
           "anchor": [0, 0]
         }, {
-          "uid": "L017-06",
-          "rotation": 0,
-          "anchor": [4, 0]
-        }, {
-          "uid": "L017-07",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L017-08",
-          "rotation": 0,
-          "anchor": [1, 1]
-        }, {
-          "uid": "L017-09",
-          "rotation": 0,
-          "anchor": [1, 2]
-        }, {
           "uid": "L017-02",
           "rotation": 0,
-          "anchor": [2, 1]
+          "anchor": [0, 3]
         }, {
           "uid": "L017-03",
-          "rotation": 2,
+          "rotation": 0,
           "anchor": [1, 2]
         }, {
           "uid": "L017-04",
-          "rotation": 1,
-          "anchor": [0, 2]
+          "rotation": 0,
+          "anchor": [0, 4]
         }, {
           "uid": "L017-05",
+          "rotation": 0,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L017-06",
+          "rotation": 2,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L017-07",
           "rotation": 1,
-          "anchor": [4, 2]
-        }]]
+          "anchor": [4, 3]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 23,
+          "nodes": 1797,
+          "solutionCount": 32,
+          "shapeComplexity": 1.8571428571428572,
+          "holeRatio": 0.07999999999999996
+        }
       }, {
         "id": "L018",
         "chapter": 2,
         "rows": 5,
         "cols": 5,
-        "mask": [".....", "...##", "#....", ".....", ".#..."],
+        "mask": [".##.#", ".....", ".....", ".....", "....."],
         "animals": [{
           "uid": "L018-01",
           "animalId": "A08"
         }, {
           "uid": "L018-02",
-          "animalId": "A10"
+          "animalId": "A08"
         }, {
           "uid": "L018-03",
-          "animalId": "A06"
-        }, {
-          "uid": "L018-04",
-          "animalId": "A07"
-        }, {
-          "uid": "L018-05",
-          "animalId": "A04"
-        }, {
-          "uid": "L018-06",
-          "animalId": "A04"
-        }, {
-          "uid": "L018-07",
-          "animalId": "A01"
-        }, {
-          "uid": "L018-08",
-          "animalId": "A02"
-        }, {
-          "uid": "L018-09",
-          "animalId": "A02"
-        }],
-        "timeLimit": 38,
-        "parTime": 21,
-        "difficulty": 4.112,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 3374396999,
-        "solutions": [[{
-          "uid": "L018-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L018-02",
-          "rotation": 0,
-          "anchor": [1, 2]
-        }, {
-          "uid": "L018-03",
-          "rotation": 0,
-          "anchor": [2, 0]
-        }, {
-          "uid": "L018-04",
-          "rotation": 0,
-          "anchor": [2, 3]
-        }, {
-          "uid": "L018-05",
-          "rotation": 0,
-          "anchor": [0, 3]
-        }, {
-          "uid": "L018-06",
-          "rotation": 0,
-          "anchor": [3, 3]
-        }, {
-          "uid": "L018-07",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }, {
-          "uid": "L018-08",
-          "rotation": 0,
-          "anchor": [0, 4]
-        }, {
-          "uid": "L018-09",
-          "rotation": 0,
-          "anchor": [4, 4]
-        }]]
-      }, {
-        "id": "L019",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 5,
-        "mask": [".....", "....#", ".....", ".....", "##..."],
-        "animals": [{
-          "uid": "L019-01",
           "animalId": "A09"
         }, {
-          "uid": "L019-02",
-          "animalId": "A13"
+          "uid": "L018-04",
+          "animalId": "A09"
         }, {
-          "uid": "L019-03",
-          "animalId": "A06"
+          "uid": "L018-05",
+          "animalId": "A10"
         }, {
-          "uid": "L019-04",
-          "animalId": "A07"
+          "uid": "L018-06",
+          "animalId": "A03"
         }, {
-          "uid": "L019-05",
-          "animalId": "A04"
-        }, {
-          "uid": "L019-06",
-          "animalId": "A04"
-        }, {
-          "uid": "L019-07",
-          "animalId": "A04"
-        }, {
-          "uid": "L019-08",
-          "animalId": "A02"
-        }, {
-          "uid": "L019-09",
+          "uid": "L018-07",
           "animalId": "A03"
         }],
         "timeLimit": 40,
         "parTime": 22,
-        "difficulty": 4.634,
+        "difficulty": 3.71,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2305865998,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2236482378,
         "solutions": [[{
-          "uid": "L019-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L019-03",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L019-02",
+          "uid": "L018-01",
           "rotation": 0,
           "anchor": [1, 3]
         }, {
-          "uid": "L019-04",
-          "rotation": 2,
-          "anchor": [2, 1]
-        }, {
-          "uid": "L019-05",
+          "uid": "L018-02",
           "rotation": 0,
+          "anchor": [1, 1]
+        }, {
+          "uid": "L018-03",
+          "rotation": 1,
           "anchor": [3, 0]
         }, {
-          "uid": "L019-06",
+          "uid": "L018-04",
+          "rotation": 1,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L018-05",
+          "rotation": 1,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L018-06",
           "rotation": 0,
           "anchor": [3, 4]
         }, {
-          "uid": "L019-07",
-          "rotation": 1,
-          "anchor": [4, 2]
-        }, {
-          "uid": "L019-08",
+          "uid": "L018-07",
           "rotation": 0,
           "anchor": [0, 0]
-        }, {
-          "uid": "L019-09",
-          "rotation": 0,
-          "anchor": [0, 3]
-        }]]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 22,
+          "nodes": 1868,
+          "solutionCount": 32,
+          "shapeComplexity": 2,
+          "holeRatio": 0.12
+        }
       }, {
-        "id": "L020",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 5,
-        "mask": ["#....", ".....", "....#", ".....", "....."],
-        "animals": [{
-          "uid": "L020-01",
-          "animalId": "A10"
-        }, {
-          "uid": "L020-02",
-          "animalId": "A10"
-        }, {
-          "uid": "L020-03",
-          "animalId": "A11"
-        }, {
-          "uid": "L020-04",
-          "animalId": "A13"
-        }, {
-          "uid": "L020-05",
-          "animalId": "A04"
-        }, {
-          "uid": "L020-06",
-          "animalId": "A04"
-        }, {
-          "uid": "L020-07",
-          "animalId": "A02"
-        }, {
-          "uid": "L020-08",
-          "animalId": "A03"
-        }, {
-          "uid": "L020-09",
-          "animalId": "A03"
-        }],
-        "timeLimit": 41,
-        "parTime": 23,
-        "difficulty": 4.338,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 702676844,
-        "solutions": [[{
-          "uid": "L020-01",
-          "rotation": 0,
-          "anchor": [1, 0]
-        }, {
-          "uid": "L020-02",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L020-07",
-          "rotation": 0,
-          "anchor": [4, 1]
-        }, {
-          "uid": "L020-08",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L020-09",
-          "rotation": 0,
-          "anchor": [2, 2]
-        }, {
-          "uid": "L020-03",
-          "rotation": 0,
-          "anchor": [1, 2]
-        }, {
-          "uid": "L020-04",
-          "rotation": 1,
-          "anchor": [2, 2]
-        }, {
-          "uid": "L020-05",
-          "rotation": 1,
-          "anchor": [0, 3]
-        }, {
-          "uid": "L020-06",
-          "rotation": 1,
-          "anchor": [4, 3]
-        }]]
-      }, {
-        "id": "L021",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 5,
-        "mask": [".....", "....#", ".....", "#....", "....."],
-        "animals": [{
-          "uid": "L021-01",
-          "animalId": "A08"
-        }, {
-          "uid": "L021-02",
-          "animalId": "A11"
-        }, {
-          "uid": "L021-03",
-          "animalId": "A11"
-        }, {
-          "uid": "L021-04",
-          "animalId": "A07"
-        }, {
-          "uid": "L021-05",
-          "animalId": "A07"
-        }, {
-          "uid": "L021-06",
-          "animalId": "A04"
-        }, {
-          "uid": "L021-07",
-          "animalId": "A01"
-        }, {
-          "uid": "L021-08",
-          "animalId": "A02"
-        }, {
-          "uid": "L021-09",
-          "animalId": "A03"
-        }],
-        "timeLimit": 41,
-        "parTime": 23,
-        "difficulty": 4.625,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2255053003,
-        "solutions": [[{
-          "uid": "L021-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L021-07",
-          "rotation": 0,
-          "anchor": [2, 0]
-        }, {
-          "uid": "L021-08",
-          "rotation": 0,
-          "anchor": [3, 0]
-        }, {
-          "uid": "L021-09",
-          "rotation": 0,
-          "anchor": [4, 0]
-        }, {
-          "uid": "L021-02",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }, {
-          "uid": "L021-03",
-          "rotation": 3,
-          "anchor": [2, 3]
-        }, {
-          "uid": "L021-04",
-          "rotation": 0,
-          "anchor": [3, 1]
-        }, {
-          "uid": "L021-05",
-          "rotation": 2,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L021-06",
-          "rotation": 0,
-          "anchor": [0, 4]
-        }]]
-      }, {
-        "id": "L022",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 5,
-        "mask": [".....", "...#.", ".....", ".....", "....."],
-        "animals": [{
-          "uid": "L022-01",
-          "animalId": "A09"
-        }, {
-          "uid": "L022-02",
-          "animalId": "A10"
-        }, {
-          "uid": "L022-03",
-          "animalId": "A10"
-        }, {
-          "uid": "L022-04",
-          "animalId": "A06"
-        }, {
-          "uid": "L022-05",
-          "animalId": "A06"
-        }, {
-          "uid": "L022-06",
-          "animalId": "A07"
-        }, {
-          "uid": "L022-07",
-          "animalId": "A01"
-        }, {
-          "uid": "L022-08",
-          "animalId": "A02"
-        }, {
-          "uid": "L022-09",
-          "animalId": "A03"
-        }],
-        "timeLimit": 43,
-        "parTime": 24,
-        "difficulty": 4.543,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2107581910,
-        "solutions": [[{
-          "uid": "L022-02",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L022-03",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L022-01",
-          "rotation": 0,
-          "anchor": [0, 3]
-        }, {
-          "uid": "L022-04",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L022-05",
-          "rotation": 0,
-          "anchor": [2, 4]
-        }, {
-          "uid": "L022-06",
-          "rotation": 3,
-          "anchor": [3, 2]
-        }, {
-          "uid": "L022-07",
-          "rotation": 0,
-          "anchor": [4, 0]
-        }, {
-          "uid": "L022-08",
-          "rotation": 0,
-          "anchor": [4, 1]
-        }, {
-          "uid": "L022-09",
-          "rotation": 0,
-          "anchor": [0, 3]
-        }]]
-      }, {
-        "id": "L023",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 5,
-        "mask": [".....", ".....", ".....", ".....", "....."],
-        "animals": [{
-          "uid": "L023-01",
-          "animalId": "A10"
-        }, {
-          "uid": "L023-02",
-          "animalId": "A10"
-        }, {
-          "uid": "L023-03",
-          "animalId": "A10"
-        }, {
-          "uid": "L023-04",
-          "animalId": "A11"
-        }, {
-          "uid": "L023-05",
-          "animalId": "A11"
-        }, {
-          "uid": "L023-06",
-          "animalId": "A04"
-        }, {
-          "uid": "L023-07",
-          "animalId": "A01"
-        }, {
-          "uid": "L023-08",
-          "animalId": "A02"
-        }, {
-          "uid": "L023-09",
-          "animalId": "A02"
-        }],
-        "timeLimit": 45,
-        "parTime": 25,
-        "difficulty": 3.975,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 3515515393,
-        "solutions": [[{
-          "uid": "L023-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L023-02",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L023-03",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L023-04",
-          "rotation": 1,
-          "anchor": [0, 3]
-        }, {
-          "uid": "L023-05",
-          "rotation": 3,
-          "anchor": [1, 3]
-        }, {
-          "uid": "L023-06",
-          "rotation": 1,
-          "anchor": [4, 0]
-        }, {
-          "uid": "L023-07",
-          "rotation": 0,
-          "anchor": [4, 2]
-        }, {
-          "uid": "L023-08",
-          "rotation": 0,
-          "anchor": [4, 3]
-        }, {
-          "uid": "L023-09",
-          "rotation": 0,
-          "anchor": [4, 4]
-        }]]
-      }, {
-        "id": "L024",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 6,
-        "mask": ["......", ".....#", "..#..#", "......", "...#.."],
-        "animals": [{
-          "uid": "L024-01",
-          "animalId": "A11"
-        }, {
-          "uid": "L024-02",
-          "animalId": "A12"
-        }, {
-          "uid": "L024-03",
-          "animalId": "A06"
-        }, {
-          "uid": "L024-04",
-          "animalId": "A06"
-        }, {
-          "uid": "L024-05",
-          "animalId": "A06"
-        }, {
-          "uid": "L024-06",
-          "animalId": "A06"
-        }, {
-          "uid": "L024-07",
-          "animalId": "A07"
-        }, {
-          "uid": "L024-08",
-          "animalId": "A04"
-        }, {
-          "uid": "L024-09",
-          "animalId": "A02"
-        }],
-        "timeLimit": 45,
-        "parTime": 25,
-        "difficulty": 5.926,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 3399504437,
-        "solutions": [[{
-          "uid": "L024-03",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L024-04",
-          "rotation": 0,
-          "anchor": [3, 0]
-        }, {
-          "uid": "L024-05",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L024-06",
-          "rotation": 0,
-          "anchor": [0, 4]
-        }, {
-          "uid": "L024-01",
-          "rotation": 0,
-          "anchor": [3, 1]
-        }, {
-          "uid": "L024-02",
-          "rotation": 2,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L024-07",
-          "rotation": 3,
-          "anchor": [4, 3]
-        }, {
-          "uid": "L024-08",
-          "rotation": 1,
-          "anchor": [4, 1]
-        }, {
-          "uid": "L024-09",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }]]
-      }, {
-        "id": "L025",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 6,
-        "mask": ["....#.", "#.....", "......", "......", ".#.#.."],
-        "animals": [{
-          "uid": "L025-01",
-          "animalId": "A09"
-        }, {
-          "uid": "L025-02",
-          "animalId": "A10"
-        }, {
-          "uid": "L025-03",
-          "animalId": "A13"
-        }, {
-          "uid": "L025-04",
-          "animalId": "A06"
-        }, {
-          "uid": "L025-05",
-          "animalId": "A06"
-        }, {
-          "uid": "L025-06",
-          "animalId": "A07"
-        }, {
-          "uid": "L025-07",
-          "animalId": "A04"
-        }, {
-          "uid": "L025-08",
-          "animalId": "A04"
-        }, {
-          "uid": "L025-09",
-          "animalId": "A01"
-        }],
-        "timeLimit": 45,
-        "parTime": 25,
-        "difficulty": 5.832,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 1441356865,
-        "solutions": [[{
-          "uid": "L025-02",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L025-01",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L025-04",
-          "rotation": 0,
-          "anchor": [3, 1]
-        }, {
-          "uid": "L025-05",
-          "rotation": 0,
-          "anchor": [2, 2]
-        }, {
-          "uid": "L025-03",
-          "rotation": 0,
-          "anchor": [1, 3]
-        }, {
-          "uid": "L025-06",
-          "rotation": 0,
-          "anchor": [4, 3]
-        }, {
-          "uid": "L025-07",
-          "rotation": 1,
-          "anchor": [5, 2]
-        }, {
-          "uid": "L025-08",
-          "rotation": 1,
-          "anchor": [0, 3]
-        }, {
-          "uid": "L025-09",
-          "rotation": 0,
-          "anchor": [5, 0]
-        }]]
-      }, {
-        "id": "L026",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 6,
-        "mask": ["...#..", ".#.#..", "......", "......", "......"],
-        "animals": [{
-          "uid": "L026-01",
-          "animalId": "A08"
-        }, {
-          "uid": "L026-02",
-          "animalId": "A08"
-        }, {
-          "uid": "L026-03",
-          "animalId": "A11"
-        }, {
-          "uid": "L026-04",
-          "animalId": "A06"
-        }, {
-          "uid": "L026-05",
-          "animalId": "A07"
-        }, {
-          "uid": "L026-06",
-          "animalId": "A04"
-        }, {
-          "uid": "L026-07",
-          "animalId": "A04"
-        }, {
-          "uid": "L026-08",
-          "animalId": "A04"
-        }, {
-          "uid": "L026-09",
-          "animalId": "A04"
-        }, {
-          "uid": "L026-10",
-          "animalId": "A01"
-        }],
-        "timeLimit": 47,
-        "parTime": 26,
-        "difficulty": 4.68,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 2449024893,
-        "solutions": [[{
-          "uid": "L026-01",
-          "rotation": 0,
-          "anchor": [4, 0]
-        }, {
-          "uid": "L026-02",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L026-04",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L026-10",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L026-03",
-          "rotation": 0,
-          "anchor": [2, 1]
-        }, {
-          "uid": "L026-05",
-          "rotation": 0,
-          "anchor": [4, 3]
-        }, {
-          "uid": "L026-06",
-          "rotation": 0,
-          "anchor": [3, 2]
-        }, {
-          "uid": "L026-07",
-          "rotation": 0,
-          "anchor": [0, 4]
-        }, {
-          "uid": "L026-08",
-          "rotation": 0,
-          "anchor": [2, 4]
-        }, {
-          "uid": "L026-09",
-          "rotation": 1,
-          "anchor": [5, 2]
-        }]]
-      }, {
-        "id": "L027",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 6,
-        "mask": ["......", "......", "....#.", "......", "....#."],
-        "animals": [{
-          "uid": "L027-01",
-          "animalId": "A08"
-        }, {
-          "uid": "L027-02",
-          "animalId": "A09"
-        }, {
-          "uid": "L027-03",
-          "animalId": "A11"
-        }, {
-          "uid": "L027-04",
-          "animalId": "A06"
-        }, {
-          "uid": "L027-05",
-          "animalId": "A06"
-        }, {
-          "uid": "L027-06",
-          "animalId": "A06"
-        }, {
-          "uid": "L027-07",
-          "animalId": "A07"
-        }, {
-          "uid": "L027-08",
-          "animalId": "A04"
-        }, {
-          "uid": "L027-09",
-          "animalId": "A01"
-        }, {
-          "uid": "L027-10",
-          "animalId": "A03"
-        }],
-        "timeLimit": 49,
-        "parTime": 27,
-        "difficulty": 5.555,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 59006735,
-        "solutions": [[{
-          "uid": "L027-01",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L027-02",
-          "rotation": 0,
-          "anchor": [2, 0]
-        }, {
-          "uid": "L027-04",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L027-03",
-          "rotation": 1,
-          "anchor": [0, 3]
-        }, {
-          "uid": "L027-05",
-          "rotation": 0,
-          "anchor": [1, 4]
-        }, {
-          "uid": "L027-06",
-          "rotation": 1,
-          "anchor": [5, 0]
-        }, {
-          "uid": "L027-07",
-          "rotation": 0,
-          "anchor": [3, 2]
-        }, {
-          "uid": "L027-08",
-          "rotation": 1,
-          "anchor": [5, 3]
-        }, {
-          "uid": "L027-09",
-          "rotation": 0,
-          "anchor": [2, 0]
-        }, {
-          "uid": "L027-10",
-          "rotation": 0,
-          "anchor": [4, 1]
-        }]]
-      }, {
-        "id": "L028",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 6,
-        "mask": ["......", "......", "......", "......", "...#.."],
-        "animals": [{
-          "uid": "L028-01",
-          "animalId": "A09"
-        }, {
-          "uid": "L028-02",
-          "animalId": "A10"
-        }, {
-          "uid": "L028-03",
-          "animalId": "A10"
-        }, {
-          "uid": "L028-04",
-          "animalId": "A11"
-        }, {
-          "uid": "L028-05",
-          "animalId": "A13"
-        }, {
-          "uid": "L028-06",
-          "animalId": "A06"
-        }, {
-          "uid": "L028-07",
-          "animalId": "A04"
-        }, {
-          "uid": "L028-08",
-          "animalId": "A04"
-        }, {
-          "uid": "L028-09",
-          "animalId": "A03"
-        }, {
-          "uid": "L028-10",
-          "animalId": "A03"
-        }],
-        "timeLimit": 50,
-        "parTime": 28,
-        "difficulty": 5.195,
-        "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 3941602404,
-        "solutions": [[{
-          "uid": "L028-02",
-          "rotation": 0,
-          "anchor": [0, 0]
-        }, {
-          "uid": "L028-03",
-          "rotation": 0,
-          "anchor": [0, 1]
-        }, {
-          "uid": "L028-01",
-          "rotation": 0,
-          "anchor": [3, 1]
-        }, {
-          "uid": "L028-06",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L028-04",
-          "rotation": 1,
-          "anchor": [0, 3]
-        }, {
-          "uid": "L028-05",
-          "rotation": 0,
-          "anchor": [3, 3]
-        }, {
-          "uid": "L028-07",
-          "rotation": 0,
-          "anchor": [4, 0]
-        }, {
-          "uid": "L028-08",
-          "rotation": 0,
-          "anchor": [1, 4]
-        }, {
-          "uid": "L028-09",
-          "rotation": 0,
-          "anchor": [5, 2]
-        }, {
-          "uid": "L028-10",
-          "rotation": 0,
-          "anchor": [5, 4]
-        }]]
-      }, {
-        "id": "L029",
+        "id": "L019",
         "chapter": 2,
         "rows": 6,
         "cols": 5,
-        "mask": [".....", ".....", ".....", ".....", ".....", "....#"],
+        "mask": [".....", ".....", ".....", "..#..", "....#", "#...."],
+        "animals": [{
+          "uid": "L019-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L019-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L019-03",
+          "animalId": "A10"
+        }, {
+          "uid": "L019-04",
+          "animalId": "A10"
+        }, {
+          "uid": "L019-05",
+          "animalId": "A10"
+        }, {
+          "uid": "L019-06",
+          "animalId": "A10"
+        }, {
+          "uid": "L019-07",
+          "animalId": "A06"
+        }],
+        "timeLimit": 47,
+        "parTime": 26,
+        "difficulty": 3.77,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 81363860,
+        "solutions": [[{
+          "uid": "L019-01",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L019-02",
+          "rotation": 0,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L019-03",
+          "rotation": 1,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L019-04",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L019-05",
+          "rotation": 1,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L019-06",
+          "rotation": 0,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L019-07",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 27,
+          "nodes": 1315,
+          "solutionCount": 32,
+          "shapeComplexity": 2.142857142857143,
+          "holeRatio": 0.09999999999999998
+        }
+      }, {
+        "id": "L020",
+        "chapter": 2,
+        "rows": 6,
+        "cols": 6,
+        "mask": ["#.....", "###.#.", "#...#.", "......", "#.....", "....#."],
+        "animals": [{
+          "uid": "L020-01",
+          "animalId": "A09"
+        }, {
+          "uid": "L020-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L020-03",
+          "animalId": "A10"
+        }, {
+          "uid": "L020-04",
+          "animalId": "A10"
+        }, {
+          "uid": "L020-05",
+          "animalId": "A10"
+        }, {
+          "uid": "L020-06",
+          "animalId": "A10"
+        }, {
+          "uid": "L020-07",
+          "animalId": "A07"
+        }],
+        "timeLimit": 47,
+        "parTime": 26,
+        "difficulty": 3.826,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1634800257,
+        "solutions": [[{
+          "uid": "L020-01",
+          "rotation": 0,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L020-02",
+          "rotation": 1,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L020-03",
+          "rotation": 1,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L020-04",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L020-05",
+          "rotation": 0,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L020-06",
+          "rotation": 1,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L020-07",
+          "rotation": 3,
+          "anchor": [1, 3]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 27,
+          "nodes": 748,
+          "solutionCount": 32,
+          "shapeComplexity": 2.2857142857142856,
+          "holeRatio": 0.25
+        }
+      }, {
+        "id": "L021",
+        "chapter": 3,
+        "rows": 6,
+        "cols": 6,
+        "mask": ["......", "......", ".##..#", ".....#", ".....#", "##..##"],
+        "animals": [{
+          "uid": "L021-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L021-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L021-03",
+          "animalId": "A10"
+        }, {
+          "uid": "L021-04",
+          "animalId": "A13"
+        }, {
+          "uid": "L021-05",
+          "animalId": "A06"
+        }, {
+          "uid": "L021-06",
+          "animalId": "A06"
+        }, {
+          "uid": "L021-07",
+          "animalId": "A07"
+        }, {
+          "uid": "L021-08",
+          "animalId": "A03"
+        }, {
+          "uid": "L021-09",
+          "animalId": "A03"
+        }],
+        "timeLimit": 47,
+        "parTime": 26,
+        "difficulty": 3.893,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3880966564,
+        "solutions": [[{
+          "uid": "L021-01",
+          "rotation": 0,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L021-02",
+          "rotation": 0,
+          "anchor": [2, 4]
+        }, {
+          "uid": "L021-03",
+          "rotation": 0,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L021-04",
+          "rotation": 3,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L021-05",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L021-06",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L021-07",
+          "rotation": 2,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L021-08",
+          "rotation": 0,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L021-09",
+          "rotation": 0,
+          "anchor": [2, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 27,
+          "nodes": 1496,
+          "solutionCount": 32,
+          "shapeComplexity": 2,
+          "holeRatio": 0.25
+        }
+      }, {
+        "id": "L022",
+        "chapter": 3,
+        "rows": 6,
+        "cols": 6,
+        "mask": ["......", ".#....", ".....#", ".....#", ".....#", "...#.."],
+        "animals": [{
+          "uid": "L022-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L022-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L022-03",
+          "animalId": "A11"
+        }, {
+          "uid": "L022-04",
+          "animalId": "A11"
+        }, {
+          "uid": "L022-05",
+          "animalId": "A11"
+        }, {
+          "uid": "L022-06",
+          "animalId": "A12"
+        }, {
+          "uid": "L022-07",
+          "animalId": "A07"
+        }, {
+          "uid": "L022-08",
+          "animalId": "A07"
+        }, {
+          "uid": "L022-09",
+          "animalId": "A03"
+        }],
+        "timeLimit": 54,
+        "parTime": 30,
+        "difficulty": 4.055,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 651868084,
+        "solutions": [[{
+          "uid": "L022-01",
+          "rotation": 0,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L022-02",
+          "rotation": 0,
+          "anchor": [1, 4]
+        }, {
+          "uid": "L022-03",
+          "rotation": 2,
+          "anchor": [3, 3]
+        }, {
+          "uid": "L022-04",
+          "rotation": 3,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L022-05",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L022-06",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L022-07",
+          "rotation": 1,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L022-08",
+          "rotation": 2,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L022-09",
+          "rotation": 0,
+          "anchor": [5, 5]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 31,
+          "nodes": 2967,
+          "solutionCount": 32,
+          "shapeComplexity": 2.111111111111111,
+          "holeRatio": 0.13888888888888884
+        }
+      }, {
+        "id": "L023",
+        "chapter": 3,
+        "rows": 6,
+        "cols": 7,
+        "mask": ["##...#.", "#....#.", "#..#...", "#......", "....#..", "..#...."],
+        "animals": [{
+          "uid": "L023-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L023-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L023-03",
+          "animalId": "A09"
+        }, {
+          "uid": "L023-04",
+          "animalId": "A10"
+        }, {
+          "uid": "L023-05",
+          "animalId": "A11"
+        }, {
+          "uid": "L023-06",
+          "animalId": "A11"
+        }, {
+          "uid": "L023-07",
+          "animalId": "A11"
+        }, {
+          "uid": "L023-08",
+          "animalId": "A04"
+        }, {
+          "uid": "L023-09",
+          "animalId": "A01"
+        }, {
+          "uid": "L023-10",
+          "animalId": "A03"
+        }],
+        "timeLimit": 56,
+        "parTime": 31,
+        "difficulty": 4.12,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 4110016885,
+        "solutions": [[{
+          "uid": "L023-01",
+          "rotation": 0,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L023-02",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L023-03",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L023-04",
+          "rotation": 1,
+          "anchor": [6, 2]
+        }, {
+          "uid": "L023-05",
+          "rotation": 1,
+          "anchor": [3, 3]
+        }, {
+          "uid": "L023-06",
+          "rotation": 0,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L023-07",
+          "rotation": 3,
+          "anchor": [3, 4]
+        }, {
+          "uid": "L023-08",
+          "rotation": 1,
+          "anchor": [6, 0]
+        }, {
+          "uid": "L023-09",
+          "rotation": 0,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L023-10",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 32,
+          "nodes": 3110,
+          "solutionCount": 32,
+          "shapeComplexity": 1.9,
+          "holeRatio": 0.23809523809523814
+        }
+      }, {
+        "id": "L024",
+        "chapter": 3,
+        "rows": 6,
+        "cols": 6,
+        "mask": ["......", "......", "......", ".....#", "...#..", "......"],
+        "animals": [{
+          "uid": "L024-01",
+          "animalId": "A09"
+        }, {
+          "uid": "L024-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L024-03",
+          "animalId": "A10"
+        }, {
+          "uid": "L024-04",
+          "animalId": "A10"
+        }, {
+          "uid": "L024-05",
+          "animalId": "A10"
+        }, {
+          "uid": "L024-06",
+          "animalId": "A11"
+        }, {
+          "uid": "L024-07",
+          "animalId": "A13"
+        }, {
+          "uid": "L024-08",
+          "animalId": "A13"
+        }, {
+          "uid": "L024-09",
+          "animalId": "A03"
+        }, {
+          "uid": "L024-10",
+          "animalId": "A03"
+        }],
+        "timeLimit": 59,
+        "parTime": 33,
+        "difficulty": 4.212,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1298812454,
+        "solutions": [[{
+          "uid": "L024-01",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L024-02",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L024-03",
+          "rotation": 1,
+          "anchor": [4, 1]
+        }, {
+          "uid": "L024-04",
+          "rotation": 0,
+          "anchor": [2, 5]
+        }, {
+          "uid": "L024-05",
+          "rotation": 1,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L024-06",
+          "rotation": 2,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L024-07",
+          "rotation": 1,
+          "anchor": [1, 1]
+        }, {
+          "uid": "L024-08",
+          "rotation": 3,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L024-09",
+          "rotation": 0,
+          "anchor": [5, 4]
+        }, {
+          "uid": "L024-10",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 34,
+          "nodes": 5838,
+          "solutionCount": 32,
+          "shapeComplexity": 2.2,
+          "holeRatio": 0.05555555555555558
+        }
+      }, {
+        "id": "L025",
+        "chapter": 3,
+        "rows": 6,
+        "cols": 7,
+        "mask": [".......", "...#.##", ".......", ".......", "..#...#", "......."],
+        "animals": [{
+          "uid": "L025-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L025-02",
+          "animalId": "A08"
+        }, {
+          "uid": "L025-03",
+          "animalId": "A09"
+        }, {
+          "uid": "L025-04",
+          "animalId": "A10"
+        }, {
+          "uid": "L025-05",
+          "animalId": "A10"
+        }, {
+          "uid": "L025-06",
+          "animalId": "A13"
+        }, {
+          "uid": "L025-07",
+          "animalId": "A13"
+        }, {
+          "uid": "L025-08",
+          "animalId": "A06"
+        }, {
+          "uid": "L025-09",
+          "animalId": "A06"
+        }, {
+          "uid": "L025-10",
+          "animalId": "A07"
+        }],
+        "timeLimit": 63,
+        "parTime": 35,
+        "difficulty": 4.282,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1167094889,
+        "solutions": [[{
+          "uid": "L025-01",
+          "rotation": 0,
+          "anchor": [5, 2]
+        }, {
+          "uid": "L025-02",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L025-03",
+          "rotation": 0,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L025-04",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L025-05",
+          "rotation": 1,
+          "anchor": [4, 1]
+        }, {
+          "uid": "L025-06",
+          "rotation": 2,
+          "anchor": [4, 4]
+        }, {
+          "uid": "L025-07",
+          "rotation": 1,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L025-08",
+          "rotation": 0,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L025-09",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L025-10",
+          "rotation": 1,
+          "anchor": [0, 4]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 37,
+          "nodes": 3929,
+          "solutionCount": 32,
+          "shapeComplexity": 2.3,
+          "holeRatio": 0.11904761904761907
+        }
+      }, {
+        "id": "L026",
+        "chapter": 3,
+        "rows": 7,
+        "cols": 6,
+        "mask": ["..#...", ".....#", "......", "#.....", "......", "......", "....##"],
+        "animals": [{
+          "uid": "L026-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L026-02",
+          "animalId": "A08"
+        }, {
+          "uid": "L026-03",
+          "animalId": "A09"
+        }, {
+          "uid": "L026-04",
+          "animalId": "A09"
+        }, {
+          "uid": "L026-05",
+          "animalId": "A09"
+        }, {
+          "uid": "L026-06",
+          "animalId": "A10"
+        }, {
+          "uid": "L026-07",
+          "animalId": "A10"
+        }, {
+          "uid": "L026-08",
+          "animalId": "A06"
+        }, {
+          "uid": "L026-09",
+          "animalId": "A07"
+        }, {
+          "uid": "L026-10",
+          "animalId": "A01"
+        }, {
+          "uid": "L026-11",
+          "animalId": "A01"
+        }, {
+          "uid": "L026-12",
+          "animalId": "A03"
+        }],
+        "timeLimit": 63,
+        "parTime": 35,
+        "difficulty": 4.369,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 740771541,
+        "solutions": [[{
+          "uid": "L026-01",
+          "rotation": 0,
+          "anchor": [4, 4]
+        }, {
+          "uid": "L026-02",
+          "rotation": 0,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L026-03",
+          "rotation": 1,
+          "anchor": [4, 1]
+        }, {
+          "uid": "L026-04",
+          "rotation": 0,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L026-05",
+          "rotation": 0,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L026-06",
+          "rotation": 1,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L026-07",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L026-08",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L026-09",
+          "rotation": 1,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L026-10",
+          "rotation": 0,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L026-11",
+          "rotation": 0,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L026-12",
+          "rotation": 0,
+          "anchor": [3, 6]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 37,
+          "nodes": 8820,
+          "solutionCount": 32,
+          "shapeComplexity": 2,
+          "holeRatio": 0.11904761904761907
+        }
+      }, {
+        "id": "L027",
+        "chapter": 3,
+        "rows": 7,
+        "cols": 7,
+        "mask": ["#.#...#", "......#", ".......", ".......", "....#..", ".......", "#####.."],
+        "animals": [{
+          "uid": "L027-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L027-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L027-03",
+          "animalId": "A09"
+        }, {
+          "uid": "L027-04",
+          "animalId": "A09"
+        }, {
+          "uid": "L027-05",
+          "animalId": "A09"
+        }, {
+          "uid": "L027-06",
+          "animalId": "A10"
+        }, {
+          "uid": "L027-07",
+          "animalId": "A10"
+        }, {
+          "uid": "L027-08",
+          "animalId": "A12"
+        }, {
+          "uid": "L027-09",
+          "animalId": "A13"
+        }, {
+          "uid": "L027-10",
+          "animalId": "A06"
+        }],
+        "timeLimit": 67,
+        "parTime": 37,
+        "difficulty": 4.474,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3507799368,
+        "solutions": [[{
+          "uid": "L027-01",
+          "rotation": 0,
+          "anchor": [2, 3]
+        }, {
+          "uid": "L027-02",
+          "rotation": 1,
+          "anchor": [5, 1]
+        }, {
+          "uid": "L027-03",
+          "rotation": 1,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L027-04",
+          "rotation": 1,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L027-05",
+          "rotation": 1,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L027-06",
+          "rotation": 0,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L027-07",
+          "rotation": 1,
+          "anchor": [5, 3]
+        }, {
+          "uid": "L027-08",
+          "rotation": 3,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L027-09",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L027-10",
+          "rotation": 1,
+          "anchor": [6, 4]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 39,
+          "nodes": 3731,
+          "solutionCount": 32,
+          "shapeComplexity": 2.6,
+          "holeRatio": 0.20408163265306123
+        }
+      }, {
+        "id": "L028",
+        "chapter": 3,
+        "rows": 7,
+        "cols": 7,
+        "mask": [".....#.", ".......", "#......", "..#....", ".......", ".#.....", "#..#..."],
+        "animals": [{
+          "uid": "L028-01",
+          "animalId": "A08"
+        }, {
+          "uid": "L028-02",
+          "animalId": "A09"
+        }, {
+          "uid": "L028-03",
+          "animalId": "A09"
+        }, {
+          "uid": "L028-04",
+          "animalId": "A09"
+        }, {
+          "uid": "L028-05",
+          "animalId": "A10"
+        }, {
+          "uid": "L028-06",
+          "animalId": "A10"
+        }, {
+          "uid": "L028-07",
+          "animalId": "A11"
+        }, {
+          "uid": "L028-08",
+          "animalId": "A11"
+        }, {
+          "uid": "L028-09",
+          "animalId": "A11"
+        }, {
+          "uid": "L028-10",
+          "animalId": "A13"
+        }, {
+          "uid": "L028-11",
+          "animalId": "A06"
+        }],
+        "timeLimit": 74,
+        "parTime": 41,
+        "difficulty": 4.537,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 281884391,
+        "solutions": [[{
+          "uid": "L028-01",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L028-02",
+          "rotation": 1,
+          "anchor": [4, 1]
+        }, {
+          "uid": "L028-03",
+          "rotation": 0,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L028-04",
+          "rotation": 0,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L028-05",
+          "rotation": 1,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L028-06",
+          "rotation": 1,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L028-07",
+          "rotation": 1,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L028-08",
+          "rotation": 1,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L028-09",
+          "rotation": 0,
+          "anchor": [5, 4]
+        }, {
+          "uid": "L028-10",
+          "rotation": 1,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L028-11",
+          "rotation": 1,
+          "anchor": [6, 3]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 43,
+          "nodes": 6364,
+          "solutionCount": 32,
+          "shapeComplexity": 2.3636363636363638,
+          "holeRatio": 0.12244897959183676
+        }
+      }, {
+        "id": "L029",
+        "chapter": 3,
+        "rows": 7,
+        "cols": 8,
+        "mask": ["#....#..", "........", "....#...", "#....##.", "........", "...##...", "#.....#."],
         "animals": [{
           "uid": "L029-01",
           "animalId": "A08"
         }, {
           "uid": "L029-02",
-          "animalId": "A09"
+          "animalId": "A08"
         }, {
           "uid": "L029-03",
-          "animalId": "A11"
+          "animalId": "A09"
         }, {
           "uid": "L029-04",
-          "animalId": "A13"
+          "animalId": "A09"
         }, {
           "uid": "L029-05",
-          "animalId": "A06"
+          "animalId": "A10"
         }, {
           "uid": "L029-06",
-          "animalId": "A06"
+          "animalId": "A10"
         }, {
           "uid": "L029-07",
-          "animalId": "A04"
+          "animalId": "A10"
         }, {
           "uid": "L029-08",
-          "animalId": "A04"
+          "animalId": "A10"
         }, {
           "uid": "L029-09",
-          "animalId": "A04"
+          "animalId": "A11"
         }, {
           "uid": "L029-10",
-          "animalId": "A03"
+          "animalId": "A12"
+        }, {
+          "uid": "L029-11",
+          "animalId": "A06"
+        }, {
+          "uid": "L029-12",
+          "animalId": "A07"
         }],
-        "timeLimit": 50,
-        "parTime": 28,
-        "difficulty": 7.15,
+        "timeLimit": 77,
+        "parTime": 43,
+        "difficulty": 4.59,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 613295521,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1012009363,
         "solutions": [[{
           "uid": "L029-01",
           "rotation": 0,
-          "anchor": [0, 0]
+          "anchor": [5, 1]
         }, {
           "uid": "L029-02",
           "rotation": 0,
-          "anchor": [2, 0]
+          "anchor": [0, 4]
         }, {
-          "uid": "L029-05",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L029-06",
-          "rotation": 0,
-          "anchor": [1, 3]
+          "uid": "L029-03",
+          "rotation": 1,
+          "anchor": [6, 4]
         }, {
           "uid": "L029-04",
           "rotation": 1,
-          "anchor": [3, 1]
+          "anchor": [0, 1]
         }, {
-          "uid": "L029-03",
+          "uid": "L029-05",
           "rotation": 0,
-          "anchor": [0, 3]
+          "anchor": [1, 1]
+        }, {
+          "uid": "L029-06",
+          "rotation": 1,
+          "anchor": [2, 2]
         }, {
           "uid": "L029-07",
           "rotation": 0,
-          "anchor": [1, 4]
+          "anchor": [1, 0]
         }, {
           "uid": "L029-08",
           "rotation": 0,
-          "anchor": [3, 4]
+          "anchor": [1, 6]
         }, {
           "uid": "L029-09",
-          "rotation": 0,
-          "anchor": [2, 5]
+          "rotation": 2,
+          "anchor": [4, 4]
         }, {
           "uid": "L029-10",
-          "rotation": 0,
-          "anchor": [2, 0]
-        }]]
+          "rotation": 3,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L029-11",
+          "rotation": 1,
+          "anchor": [7, 2]
+        }, {
+          "uid": "L029-12",
+          "rotation": 2,
+          "anchor": [6, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 46,
+          "nodes": 5389,
+          "solutionCount": 32,
+          "shapeComplexity": 2.25,
+          "holeRatio": 0.1785714285714286
+        }
       }, {
         "id": "L030",
-        "chapter": 2,
-        "rows": 5,
-        "cols": 6,
-        "mask": ["......", "......", "......", "......", "......"],
+        "chapter": 3,
+        "rows": 8,
+        "cols": 8,
+        "mask": ["#.......", "..##....", ".......#", "#..##..#", "#......#", "#......#", "#.......", "##.....#"],
         "animals": [{
           "uid": "L030-01",
-          "animalId": "A09"
+          "animalId": "A08"
         }, {
           "uid": "L030-02",
-          "animalId": "A11"
+          "animalId": "A08"
         }, {
           "uid": "L030-03",
-          "animalId": "A12"
+          "animalId": "A08"
         }, {
           "uid": "L030-04",
-          "animalId": "A06"
+          "animalId": "A08"
         }, {
           "uid": "L030-05",
-          "animalId": "A06"
+          "animalId": "A09"
         }, {
           "uid": "L030-06",
-          "animalId": "A06"
+          "animalId": "A09"
         }, {
           "uid": "L030-07",
-          "animalId": "A07"
+          "animalId": "A10"
         }, {
           "uid": "L030-08",
-          "animalId": "A04"
+          "animalId": "A10"
         }, {
           "uid": "L030-09",
-          "animalId": "A04"
+          "animalId": "A10"
         }, {
           "uid": "L030-10",
-          "animalId": "A04"
+          "animalId": "A11"
+        }, {
+          "uid": "L030-11",
+          "animalId": "A11"
+        }, {
+          "uid": "L030-12",
+          "animalId": "A13"
         }],
-        "timeLimit": 52,
-        "parTime": 29,
-        "difficulty": 5.415,
+        "timeLimit": 81,
+        "parTime": 45,
+        "difficulty": 4.651,
         "difficultyReviewed": false,
-        "generatorVersion": "gen-1.0.0",
-        "seed": 988379861,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 591488196,
         "solutions": [[{
           "uid": "L030-01",
           "rotation": 0,
-          "anchor": [1, 0]
+          "anchor": [6, 0]
         }, {
-          "uid": "L030-04",
-          "rotation": 0,
-          "anchor": [3, 1]
-        }, {
-          "uid": "L030-05",
-          "rotation": 0,
-          "anchor": [0, 2]
-        }, {
-          "uid": "L030-06",
+          "uid": "L030-02",
           "rotation": 0,
           "anchor": [1, 3]
         }, {
           "uid": "L030-03",
           "rotation": 0,
-          "anchor": [3, 2]
+          "anchor": [1, 5]
         }, {
-          "uid": "L030-02",
-          "rotation": 3,
-          "anchor": [3, 3]
+          "uid": "L030-04",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L030-05",
+          "rotation": 0,
+          "anchor": [5, 6]
+        }, {
+          "uid": "L030-06",
+          "rotation": 1,
+          "anchor": [3, 4]
         }, {
           "uid": "L030-07",
           "rotation": 1,
-          "anchor": [0, 0]
+          "anchor": [5, 0]
         }, {
           "uid": "L030-08",
           "rotation": 0,
-          "anchor": [4, 0]
+          "anchor": [1, 0]
         }, {
           "uid": "L030-09",
+          "rotation": 1,
+          "anchor": [6, 2]
+        }, {
+          "uid": "L030-10",
+          "rotation": 3,
+          "anchor": [2, 1]
+        }, {
+          "uid": "L030-11",
+          "rotation": 2,
+          "anchor": [4, 4]
+        }, {
+          "uid": "L030-12",
+          "rotation": 2,
+          "anchor": [2, 6]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 48,
+          "nodes": 4266,
+          "solutionCount": 32,
+          "shapeComplexity": 2.25,
+          "holeRatio": 0.25
+        }
+      }, {
+        "id": "L031",
+        "chapter": 4,
+        "rows": 8,
+        "cols": 8,
+        "mask": ["##...#.#", ".#......", ".#......", ".....#..", ".....###", "#.#.....", ".......#", "..##...#"],
+        "animals": [{
+          "uid": "L031-01",
+          "animalId": "A16"
+        }, {
+          "uid": "L031-02",
+          "animalId": "A17"
+        }, {
+          "uid": "L031-03",
+          "animalId": "A17"
+        }, {
+          "uid": "L031-04",
+          "animalId": "A17"
+        }, {
+          "uid": "L031-05",
+          "animalId": "A18"
+        }, {
+          "uid": "L031-06",
+          "animalId": "A18"
+        }, {
+          "uid": "L031-07",
+          "animalId": "A09"
+        }, {
+          "uid": "L031-08",
+          "animalId": "A09"
+        }, {
+          "uid": "L031-09",
+          "animalId": "A11"
+        }, {
+          "uid": "L031-10",
+          "animalId": "A06"
+        }, {
+          "uid": "L031-11",
+          "animalId": "A01"
+        }, {
+          "uid": "L031-12",
+          "animalId": "A02"
+        }, {
+          "uid": "L031-13",
+          "animalId": "A02"
+        }],
+        "timeLimit": 81,
+        "parTime": 45,
+        "difficulty": 4.737,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3812292498,
+        "solutions": [[{
+          "uid": "L031-01",
+          "rotation": 2,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L031-02",
+          "rotation": 0,
+          "anchor": [3, 5]
+        }, {
+          "uid": "L031-03",
+          "rotation": 0,
+          "anchor": [2, 6]
+        }, {
+          "uid": "L031-04",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L031-05",
+          "rotation": 3,
+          "anchor": [2, 1]
+        }, {
+          "uid": "L031-06",
+          "rotation": 1,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L031-07",
+          "rotation": 1,
+          "anchor": [5, 1]
+        }, {
+          "uid": "L031-08",
+          "rotation": 1,
+          "anchor": [6, 0]
+        }, {
+          "uid": "L031-09",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L031-10",
+          "rotation": 0,
+          "anchor": [4, 7]
+        }, {
+          "uid": "L031-11",
+          "rotation": 0,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L031-12",
+          "rotation": 0,
+          "anchor": [7, 3]
+        }, {
+          "uid": "L031-13",
+          "rotation": 0,
+          "anchor": [3, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 48,
+          "nodes": 2972,
+          "solutionCount": 32,
+          "shapeComplexity": 2.8461538461538463,
+          "holeRatio": 0.25
+        }
+      }, {
+        "id": "L032",
+        "chapter": 4,
+        "rows": 8,
+        "cols": 8,
+        "mask": ["...#####", "........", "........", "#...#.#.", "........", "...##...", "#....#..", "#......."],
+        "animals": [{
+          "uid": "L032-01",
+          "animalId": "A14"
+        }, {
+          "uid": "L032-02",
+          "animalId": "A14"
+        }, {
+          "uid": "L032-03",
+          "animalId": "A14"
+        }, {
+          "uid": "L032-04",
+          "animalId": "A16"
+        }, {
+          "uid": "L032-05",
+          "animalId": "A08"
+        }, {
+          "uid": "L032-06",
+          "animalId": "A08"
+        }, {
+          "uid": "L032-07",
+          "animalId": "A10"
+        }, {
+          "uid": "L032-08",
+          "animalId": "A10"
+        }, {
+          "uid": "L032-09",
+          "animalId": "A11"
+        }, {
+          "uid": "L032-10",
+          "animalId": "A11"
+        }, {
+          "uid": "L032-11",
+          "animalId": "A13"
+        }, {
+          "uid": "L032-12",
+          "animalId": "A01"
+        }, {
+          "uid": "L032-13",
+          "animalId": "A01"
+        }, {
+          "uid": "L032-14",
+          "animalId": "A01"
+        }],
+        "timeLimit": 86,
+        "parTime": 48,
+        "difficulty": 4.818,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2444178817,
+        "solutions": [[{
+          "uid": "L032-01",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L032-02",
+          "rotation": 0,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L032-03",
+          "rotation": 0,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L032-04",
+          "rotation": 2,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L032-05",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L032-06",
+          "rotation": 0,
+          "anchor": [6, 5]
+        }, {
+          "uid": "L032-07",
+          "rotation": 0,
+          "anchor": [2, 1]
+        }, {
+          "uid": "L032-08",
+          "rotation": 1,
+          "anchor": [7, 1]
+        }, {
+          "uid": "L032-09",
+          "rotation": 3,
+          "anchor": [4, 1]
+        }, {
+          "uid": "L032-10",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L032-11",
+          "rotation": 2,
+          "anchor": [3, 6]
+        }, {
+          "uid": "L032-12",
+          "rotation": 0,
+          "anchor": [6, 7]
+        }, {
+          "uid": "L032-13",
+          "rotation": 0,
+          "anchor": [1, 7]
+        }, {
+          "uid": "L032-14",
+          "rotation": 0,
+          "anchor": [7, 7]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 51,
+          "nodes": 6703,
+          "solutionCount": 32,
+          "shapeComplexity": 2.4285714285714284,
+          "holeRatio": 0.203125
+        }
+      }, {
+        "id": "L033",
+        "chapter": 4,
+        "rows": 8,
+        "cols": 9,
+        "mask": [".#....#.#", "..#......", ".#....#.#", "........#", ".#..#...#", ".....#..#", "#........", "..##..#.#"],
+        "animals": [{
+          "uid": "L033-01",
+          "animalId": "A14"
+        }, {
+          "uid": "L033-02",
+          "animalId": "A14"
+        }, {
+          "uid": "L033-03",
+          "animalId": "A14"
+        }, {
+          "uid": "L033-04",
+          "animalId": "A16"
+        }, {
+          "uid": "L033-05",
+          "animalId": "A09"
+        }, {
+          "uid": "L033-06",
+          "animalId": "A10"
+        }, {
+          "uid": "L033-07",
+          "animalId": "A11"
+        }, {
+          "uid": "L033-08",
+          "animalId": "A12"
+        }, {
+          "uid": "L033-09",
+          "animalId": "A12"
+        }, {
+          "uid": "L033-10",
+          "animalId": "A12"
+        }, {
+          "uid": "L033-11",
+          "animalId": "A12"
+        }, {
+          "uid": "L033-12",
+          "animalId": "A07"
+        }, {
+          "uid": "L033-13",
+          "animalId": "A04"
+        }, {
+          "uid": "L033-14",
+          "animalId": "A03"
+        }],
+        "timeLimit": 92,
+        "parTime": 51,
+        "difficulty": 4.9,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3606921270,
+        "solutions": [[{
+          "uid": "L033-01",
+          "rotation": 0,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L033-02",
+          "rotation": 0,
+          "anchor": [5, 3]
+        }, {
+          "uid": "L033-03",
+          "rotation": 0,
+          "anchor": [2, 4]
+        }, {
+          "uid": "L033-04",
+          "rotation": 1,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L033-05",
+          "rotation": 0,
+          "anchor": [0, 6]
+        }, {
+          "uid": "L033-06",
+          "rotation": 1,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L033-07",
+          "rotation": 0,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L033-08",
+          "rotation": 2,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L033-09",
+          "rotation": 3,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L033-10",
+          "rotation": 3,
+          "anchor": [7, 5]
+        }, {
+          "uid": "L033-11",
+          "rotation": 0,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L033-12",
+          "rotation": 1,
+          "anchor": [5, 6]
+        }, {
+          "uid": "L033-13",
+          "rotation": 1,
+          "anchor": [4, 6]
+        }, {
+          "uid": "L033-14",
+          "rotation": 0,
+          "anchor": [8, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 54,
+          "nodes": 3679,
+          "solutionCount": 32,
+          "shapeComplexity": 2.7857142857142856,
+          "holeRatio": 0.25
+        }
+      }, {
+        "id": "L034",
+        "chapter": 4,
+        "rows": 9,
+        "cols": 8,
+        "mask": ["#.#.....", "........", "......#.", "...##.#.", "#.......", "..#.....", "......#.", "........", "..#####."],
+        "animals": [{
+          "uid": "L034-01",
+          "animalId": "A14"
+        }, {
+          "uid": "L034-02",
+          "animalId": "A16"
+        }, {
+          "uid": "L034-03",
+          "animalId": "A16"
+        }, {
+          "uid": "L034-04",
+          "animalId": "A17"
+        }, {
+          "uid": "L034-05",
+          "animalId": "A17"
+        }, {
+          "uid": "L034-06",
+          "animalId": "A18"
+        }, {
+          "uid": "L034-07",
+          "animalId": "A18"
+        }, {
+          "uid": "L034-08",
+          "animalId": "A08"
+        }, {
+          "uid": "L034-09",
+          "animalId": "A08"
+        }, {
+          "uid": "L034-10",
+          "animalId": "A09"
+        }, {
+          "uid": "L034-11",
+          "animalId": "A11"
+        }, {
+          "uid": "L034-12",
+          "animalId": "A11"
+        }, {
+          "uid": "L034-13",
+          "animalId": "A04"
+        }, {
+          "uid": "L034-14",
+          "animalId": "A02"
+        }],
+        "timeLimit": 97,
+        "parTime": 54,
+        "difficulty": 5.003,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 99633531,
+        "solutions": [[{
+          "uid": "L034-01",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L034-02",
+          "rotation": 3,
+          "anchor": [3, 5]
+        }, {
+          "uid": "L034-03",
+          "rotation": 3,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L034-04",
+          "rotation": 0,
+          "anchor": [2, 7]
+        }, {
+          "uid": "L034-05",
+          "rotation": 1,
+          "anchor": [7, 4]
+        }, {
+          "uid": "L034-06",
+          "rotation": 3,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L034-07",
+          "rotation": 1,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L034-08",
+          "rotation": 0,
+          "anchor": [0, 7]
+        }, {
+          "uid": "L034-09",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L034-10",
+          "rotation": 1,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L034-11",
+          "rotation": 2,
+          "anchor": [6, 1]
+        }, {
+          "uid": "L034-12",
+          "rotation": 1,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L034-13",
+          "rotation": 1,
+          "anchor": [6, 4]
+        }, {
+          "uid": "L034-14",
+          "rotation": 0,
+          "anchor": [5, 5]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 58,
+          "nodes": 4143,
+          "solutionCount": 32,
+          "shapeComplexity": 2.9285714285714284,
+          "holeRatio": 0.19444444444444442
+        }
+      }, {
+        "id": "L035",
+        "chapter": 4,
+        "rows": 9,
+        "cols": 8,
+        "mask": ["#..#...#", ".....#.#", "#......#", "....#...", "........", "........", "..#....#", ".....#.#", ".#.....#"],
+        "animals": [{
+          "uid": "L035-01",
+          "animalId": "A15"
+        }, {
+          "uid": "L035-02",
+          "animalId": "A15"
+        }, {
+          "uid": "L035-03",
+          "animalId": "A16"
+        }, {
+          "uid": "L035-04",
+          "animalId": "A18"
+        }, {
+          "uid": "L035-05",
+          "animalId": "A18"
+        }, {
+          "uid": "L035-06",
+          "animalId": "A09"
+        }, {
+          "uid": "L035-07",
+          "animalId": "A09"
+        }, {
+          "uid": "L035-08",
+          "animalId": "A10"
+        }, {
+          "uid": "L035-09",
+          "animalId": "A10"
+        }, {
+          "uid": "L035-10",
+          "animalId": "A11"
+        }, {
+          "uid": "L035-11",
+          "animalId": "A13"
+        }, {
+          "uid": "L035-12",
+          "animalId": "A13"
+        }, {
+          "uid": "L035-13",
+          "animalId": "A04"
+        }, {
+          "uid": "L035-14",
+          "animalId": "A04"
+        }, {
+          "uid": "L035-15",
+          "animalId": "A01"
+        }],
+        "timeLimit": 97,
+        "parTime": 54,
+        "difficulty": 5.266,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2357461294,
+        "solutions": [[{
+          "uid": "L035-01",
+          "rotation": 1,
+          "anchor": [2, 1]
+        }, {
+          "uid": "L035-02",
+          "rotation": 2,
+          "anchor": [5, 3]
+        }, {
+          "uid": "L035-03",
+          "rotation": 3,
+          "anchor": [3, 4]
+        }, {
+          "uid": "L035-04",
+          "rotation": 1,
+          "anchor": [3, 6]
+        }, {
+          "uid": "L035-05",
+          "rotation": 2,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L035-06",
+          "rotation": 1,
+          "anchor": [1, 6]
+        }, {
+          "uid": "L035-07",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L035-08",
+          "rotation": 1,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L035-09",
+          "rotation": 1,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L035-10",
+          "rotation": 3,
+          "anchor": [4, 7]
+        }, {
+          "uid": "L035-11",
+          "rotation": 2,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L035-12",
+          "rotation": 3,
+          "anchor": [6, 4]
+        }, {
+          "uid": "L035-13",
+          "rotation": 1,
+          "anchor": [2, 4]
+        }, {
+          "uid": "L035-14",
+          "rotation": 1,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L035-15",
+          "rotation": 0,
+          "anchor": [4, 7]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 58,
+          "nodes": 18885,
+          "solutionCount": 32,
+          "shapeComplexity": 2.7333333333333334,
+          "holeRatio": 0.19444444444444442
+        }
+      }, {
+        "id": "L036",
+        "chapter": 4,
+        "rows": 9,
+        "cols": 8,
+        "mask": ["........", "....#...", "....#...", "....#...", "........", "#.......", "...#....", "........", "###....."],
+        "animals": [{
+          "uid": "L036-01",
+          "animalId": "A15"
+        }, {
+          "uid": "L036-02",
+          "animalId": "A17"
+        }, {
+          "uid": "L036-03",
+          "animalId": "A17"
+        }, {
+          "uid": "L036-04",
+          "animalId": "A18"
+        }, {
+          "uid": "L036-05",
+          "animalId": "A18"
+        }, {
+          "uid": "L036-06",
+          "animalId": "A18"
+        }, {
+          "uid": "L036-07",
+          "animalId": "A18"
+        }, {
+          "uid": "L036-08",
+          "animalId": "A08"
+        }, {
+          "uid": "L036-09",
+          "animalId": "A08"
+        }, {
+          "uid": "L036-10",
+          "animalId": "A09"
+        }, {
+          "uid": "L036-11",
+          "animalId": "A09"
+        }, {
+          "uid": "L036-12",
+          "animalId": "A10"
+        }, {
+          "uid": "L036-13",
+          "animalId": "A12"
+        }, {
+          "uid": "L036-14",
+          "animalId": "A07"
+        }, {
+          "uid": "L036-15",
+          "animalId": "A04"
+        }],
+        "timeLimit": 108,
+        "parTime": 60,
+        "difficulty": 5.348,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 445042479,
+        "solutions": [[{
+          "uid": "L036-01",
+          "rotation": 0,
+          "anchor": [4, 6]
+        }, {
+          "uid": "L036-02",
+          "rotation": 1,
+          "anchor": [7, 3]
+        }, {
+          "uid": "L036-03",
+          "rotation": 0,
+          "anchor": [2, 4]
+        }, {
+          "uid": "L036-04",
+          "rotation": 2,
+          "anchor": [1, 1]
+        }, {
+          "uid": "L036-05",
+          "rotation": 2,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L036-06",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L036-07",
+          "rotation": 1,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L036-08",
+          "rotation": 0,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L036-09",
+          "rotation": 0,
+          "anchor": [6, 0]
+        }, {
+          "uid": "L036-10",
+          "rotation": 0,
+          "anchor": [5, 2]
+        }, {
+          "uid": "L036-11",
+          "rotation": 1,
+          "anchor": [2, 6]
+        }, {
+          "uid": "L036-12",
+          "rotation": 0,
+          "anchor": [4, 8]
+        }, {
+          "uid": "L036-13",
+          "rotation": 0,
+          "anchor": [4, 5]
+        }, {
+          "uid": "L036-14",
+          "rotation": 2,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L036-15",
+          "rotation": 1,
+          "anchor": [0, 6]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 64,
+          "nodes": 13620,
+          "solutionCount": 32,
+          "shapeComplexity": 3.066666666666667,
+          "holeRatio": 0.11111111111111116
+        }
+      }, {
+        "id": "L037",
+        "chapter": 4,
+        "rows": 8,
+        "cols": 9,
+        "mask": [".........", ".........", ".........", ".........", "......#..", "..#.....#", ".........", "#.#..#..."],
+        "animals": [{
+          "uid": "L037-01",
+          "animalId": "A14"
+        }, {
+          "uid": "L037-02",
+          "animalId": "A15"
+        }, {
+          "uid": "L037-03",
+          "animalId": "A15"
+        }, {
+          "uid": "L037-04",
+          "animalId": "A15"
+        }, {
+          "uid": "L037-05",
+          "animalId": "A16"
+        }, {
+          "uid": "L037-06",
+          "animalId": "A18"
+        }, {
+          "uid": "L037-07",
+          "animalId": "A18"
+        }, {
+          "uid": "L037-08",
+          "animalId": "A08"
+        }, {
+          "uid": "L037-09",
+          "animalId": "A08"
+        }, {
+          "uid": "L037-10",
+          "animalId": "A11"
+        }, {
+          "uid": "L037-11",
+          "animalId": "A11"
+        }, {
+          "uid": "L037-12",
+          "animalId": "A12"
+        }, {
+          "uid": "L037-13",
+          "animalId": "A13"
+        }, {
+          "uid": "L037-14",
+          "animalId": "A07"
+        }, {
+          "uid": "L037-15",
+          "animalId": "A04"
+        }, {
+          "uid": "L037-16",
+          "animalId": "A01"
+        }, {
+          "uid": "L037-17",
+          "animalId": "A01"
+        }],
+        "timeLimit": 110,
+        "parTime": 61,
+        "difficulty": 5.406,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3054700162,
+        "solutions": [[{
+          "uid": "L037-01",
+          "rotation": 0,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L037-02",
+          "rotation": 2,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L037-03",
+          "rotation": 3,
+          "anchor": [6, 3]
+        }, {
+          "uid": "L037-04",
+          "rotation": 2,
+          "anchor": [4, 6]
+        }, {
+          "uid": "L037-05",
+          "rotation": 3,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L037-06",
+          "rotation": 1,
+          "anchor": [3, 5]
+        }, {
+          "uid": "L037-07",
+          "rotation": 3,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L037-08",
+          "rotation": 0,
+          "anchor": [7, 6]
+        }, {
+          "uid": "L037-09",
+          "rotation": 0,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L037-10",
+          "rotation": 2,
+          "anchor": [7, 2]
+        }, {
+          "uid": "L037-11",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L037-12",
+          "rotation": 2,
+          "anchor": [3, 3]
+        }, {
+          "uid": "L037-13",
+          "rotation": 3,
+          "anchor": [6, 0]
+        }, {
+          "uid": "L037-14",
+          "rotation": 2,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L037-15",
+          "rotation": 0,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L037-16",
+          "rotation": 0,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L037-17",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 66,
+          "nodes": 24283,
+          "solutionCount": 32,
+          "shapeComplexity": 2.764705882352941,
+          "holeRatio": 0.08333333333333337
+        }
+      }, {
+        "id": "L038",
+        "chapter": 4,
+        "rows": 10,
+        "cols": 9,
+        "mask": [".##....##", "...##....", "........#", "........#", "........#", "#.#.....#", "..#...###", ".##.....#", ".........", "##......#"],
+        "animals": [{
+          "uid": "L038-01",
+          "animalId": "A15"
+        }, {
+          "uid": "L038-02",
+          "animalId": "A15"
+        }, {
+          "uid": "L038-03",
+          "animalId": "A17"
+        }, {
+          "uid": "L038-04",
+          "animalId": "A17"
+        }, {
+          "uid": "L038-05",
+          "animalId": "A18"
+        }, {
+          "uid": "L038-06",
+          "animalId": "A18"
+        }, {
+          "uid": "L038-07",
+          "animalId": "A18"
+        }, {
+          "uid": "L038-08",
+          "animalId": "A09"
+        }, {
+          "uid": "L038-09",
+          "animalId": "A10"
+        }, {
+          "uid": "L038-10",
+          "animalId": "A11"
+        }, {
+          "uid": "L038-11",
+          "animalId": "A11"
+        }, {
+          "uid": "L038-12",
+          "animalId": "A12"
+        }, {
+          "uid": "L038-13",
+          "animalId": "A12"
+        }, {
+          "uid": "L038-14",
+          "animalId": "A06"
+        }, {
+          "uid": "L038-15",
+          "animalId": "A07"
+        }, {
+          "uid": "L038-16",
+          "animalId": "A04"
+        }, {
+          "uid": "L038-17",
+          "animalId": "A03"
+        }],
+        "timeLimit": 113,
+        "parTime": 63,
+        "difficulty": 5.467,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 207113862,
+        "solutions": [[{
+          "uid": "L038-01",
+          "rotation": 0,
+          "anchor": [3, 5]
+        }, {
+          "uid": "L038-02",
+          "rotation": 3,
+          "anchor": [6, 3]
+        }, {
+          "uid": "L038-03",
+          "rotation": 0,
+          "anchor": [4, 8]
+        }, {
+          "uid": "L038-04",
+          "rotation": 0,
+          "anchor": [3, 7]
+        }, {
+          "uid": "L038-05",
+          "rotation": 1,
+          "anchor": [1, 4]
+        }, {
+          "uid": "L038-06",
+          "rotation": 3,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L038-07",
+          "rotation": 0,
+          "anchor": [0, 6]
+        }, {
+          "uid": "L038-08",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }, {
+          "uid": "L038-09",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L038-10",
+          "rotation": 1,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L038-11",
+          "rotation": 1,
+          "anchor": [4, 4]
+        }, {
+          "uid": "L038-12",
+          "rotation": 0,
+          "anchor": [6, 1]
+        }, {
+          "uid": "L038-13",
+          "rotation": 2,
+          "anchor": [2, 8]
+        }, {
+          "uid": "L038-14",
+          "rotation": 0,
+          "anchor": [5, 9]
+        }, {
+          "uid": "L038-15",
+          "rotation": 1,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L038-16",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L038-17",
+          "rotation": 0,
+          "anchor": [6, 2]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 68,
+          "nodes": 11201,
+          "solutionCount": 32,
+          "shapeComplexity": 2.8823529411764706,
+          "holeRatio": 0.24444444444444446
+        }
+      }, {
+        "id": "L039",
+        "chapter": 4,
+        "rows": 9,
+        "cols": 10,
+        "mask": ["....#....#", "..#.#.....", "..#.....#.", "#.....#.#.", ".....##.#.", "..........", "..........", "#.........", "#####....."],
+        "animals": [{
+          "uid": "L039-01",
+          "animalId": "A15"
+        }, {
+          "uid": "L039-02",
+          "animalId": "A16"
+        }, {
+          "uid": "L039-03",
+          "animalId": "A17"
+        }, {
+          "uid": "L039-04",
+          "animalId": "A17"
+        }, {
+          "uid": "L039-05",
+          "animalId": "A17"
+        }, {
+          "uid": "L039-06",
+          "animalId": "A18"
+        }, {
+          "uid": "L039-07",
+          "animalId": "A18"
+        }, {
+          "uid": "L039-08",
+          "animalId": "A08"
+        }, {
+          "uid": "L039-09",
+          "animalId": "A08"
+        }, {
+          "uid": "L039-10",
+          "animalId": "A09"
+        }, {
+          "uid": "L039-11",
+          "animalId": "A10"
+        }, {
+          "uid": "L039-12",
+          "animalId": "A10"
+        }, {
+          "uid": "L039-13",
+          "animalId": "A11"
+        }, {
+          "uid": "L039-14",
+          "animalId": "A11"
+        }, {
+          "uid": "L039-15",
+          "animalId": "A11"
+        }, {
+          "uid": "L039-16",
+          "animalId": "A06"
+        }, {
+          "uid": "L039-17",
+          "animalId": "A01"
+        }, {
+          "uid": "L039-18",
+          "animalId": "A02"
+        }],
+        "timeLimit": 121,
+        "parTime": 67,
+        "difficulty": 5.635,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3655909290,
+        "solutions": [[{
+          "uid": "L039-01",
+          "rotation": 1,
+          "anchor": [3, 4]
+        }, {
+          "uid": "L039-02",
+          "rotation": 0,
+          "anchor": [5, 1]
+        }, {
+          "uid": "L039-03",
+          "rotation": 1,
+          "anchor": [9, 3]
+        }, {
+          "uid": "L039-04",
+          "rotation": 0,
+          "anchor": [4, 5]
+        }, {
+          "uid": "L039-05",
+          "rotation": 1,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L039-06",
+          "rotation": 3,
+          "anchor": [5, 6]
+        }, {
+          "uid": "L039-07",
+          "rotation": 1,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L039-08",
+          "rotation": 0,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L039-09",
+          "rotation": 0,
+          "anchor": [5, 6]
+        }, {
+          "uid": "L039-10",
+          "rotation": 1,
+          "anchor": [8, 0]
+        }, {
+          "uid": "L039-11",
+          "rotation": 1,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L039-12",
+          "rotation": 0,
+          "anchor": [1, 7]
+        }, {
+          "uid": "L039-13",
+          "rotation": 3,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L039-14",
+          "rotation": 2,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L039-15",
+          "rotation": 0,
+          "anchor": [8, 6]
+        }, {
+          "uid": "L039-16",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L039-17",
+          "rotation": 0,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L039-18",
+          "rotation": 0,
+          "anchor": [6, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 72,
+          "nodes": 24361,
+          "solutionCount": 32,
+          "shapeComplexity": 2.7222222222222223,
+          "holeRatio": 0.19999999999999996
+        }
+      }, {
+        "id": "L040",
+        "chapter": 4,
+        "rows": 10,
+        "cols": 10,
+        "mask": ["##...###.#", "...#......", "##........", "#..#....#.", "...#......", ".........#", "##.#.....#", "..........", "#...#.....", "###.....##"],
+        "animals": [{
+          "uid": "L040-01",
+          "animalId": "A14"
+        }, {
+          "uid": "L040-02",
+          "animalId": "A14"
+        }, {
+          "uid": "L040-03",
+          "animalId": "A16"
+        }, {
+          "uid": "L040-04",
+          "animalId": "A16"
+        }, {
+          "uid": "L040-05",
+          "animalId": "A16"
+        }, {
+          "uid": "L040-06",
+          "animalId": "A17"
+        }, {
+          "uid": "L040-07",
+          "animalId": "A17"
+        }, {
+          "uid": "L040-08",
+          "animalId": "A17"
+        }, {
+          "uid": "L040-09",
+          "animalId": "A09"
+        }, {
+          "uid": "L040-10",
+          "animalId": "A09"
+        }, {
+          "uid": "L040-11",
+          "animalId": "A09"
+        }, {
+          "uid": "L040-12",
+          "animalId": "A10"
+        }, {
+          "uid": "L040-13",
+          "animalId": "A11"
+        }, {
+          "uid": "L040-14",
+          "animalId": "A12"
+        }, {
+          "uid": "L040-15",
+          "animalId": "A12"
+        }, {
+          "uid": "L040-16",
+          "animalId": "A06"
+        }, {
+          "uid": "L040-17",
+          "animalId": "A07"
+        }, {
+          "uid": "L040-18",
+          "animalId": "A03"
+        }],
+        "timeLimit": 126,
+        "parTime": 70,
+        "difficulty": 5.774,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 4277907432,
+        "solutions": [[{
+          "uid": "L040-01",
+          "rotation": 0,
+          "anchor": [5, 1]
+        }, {
+          "uid": "L040-02",
           "rotation": 0,
           "anchor": [1, 4]
         }, {
-          "uid": "L030-10",
+          "uid": "L040-03",
+          "rotation": 3,
+          "anchor": [6, 5]
+        }, {
+          "uid": "L040-04",
+          "rotation": 0,
+          "anchor": [4, 5]
+        }, {
+          "uid": "L040-05",
+          "rotation": 3,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L040-06",
+          "rotation": 0,
+          "anchor": [5, 8]
+        }, {
+          "uid": "L040-07",
+          "rotation": 0,
+          "anchor": [5, 7]
+        }, {
+          "uid": "L040-08",
+          "rotation": 0,
+          "anchor": [3, 9]
+        }, {
+          "uid": "L040-09",
           "rotation": 1,
+          "anchor": [7, 3]
+        }, {
+          "uid": "L040-10",
+          "rotation": 0,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L040-11",
+          "rotation": 0,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L040-12",
+          "rotation": 0,
+          "anchor": [0, 7]
+        }, {
+          "uid": "L040-13",
+          "rotation": 2,
+          "anchor": [8, 2]
+        }, {
+          "uid": "L040-14",
+          "rotation": 2,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L040-15",
+          "rotation": 3,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L040-16",
+          "rotation": 0,
+          "anchor": [1, 8]
+        }, {
+          "uid": "L040-17",
+          "rotation": 1,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L040-18",
+          "rotation": 0,
+          "anchor": [0, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 75,
+          "nodes": 16656,
+          "solutionCount": 32,
+          "shapeComplexity": 3.111111111111111,
+          "holeRatio": 0.25
+        }
+      }, {
+        "id": "L041",
+        "chapter": 5,
+        "rows": 10,
+        "cols": 10,
+        "mask": ["..........", ".#....#.#.", "####......", "###.......", "....#....#", ".......#.#", "...#...#..", "....#.....", "........#.", "##..##.###"],
+        "animals": [{
+          "uid": "L041-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L041-02",
+          "animalId": "A20"
+        }, {
+          "uid": "L041-03",
+          "animalId": "A19"
+        }, {
+          "uid": "L041-04",
+          "animalId": "A15"
+        }, {
+          "uid": "L041-05",
+          "animalId": "A15"
+        }, {
+          "uid": "L041-06",
+          "animalId": "A15"
+        }, {
+          "uid": "L041-07",
+          "animalId": "A15"
+        }, {
+          "uid": "L041-08",
+          "animalId": "A18"
+        }, {
+          "uid": "L041-09",
+          "animalId": "A10"
+        }, {
+          "uid": "L041-10",
+          "animalId": "A10"
+        }, {
+          "uid": "L041-11",
+          "animalId": "A10"
+        }, {
+          "uid": "L041-12",
+          "animalId": "A12"
+        }, {
+          "uid": "L041-13",
+          "animalId": "A13"
+        }, {
+          "uid": "L041-14",
+          "animalId": "A06"
+        }, {
+          "uid": "L041-15",
+          "animalId": "A04"
+        }, {
+          "uid": "L041-16",
+          "animalId": "A02"
+        }, {
+          "uid": "L041-17",
+          "animalId": "A02"
+        }, {
+          "uid": "L041-18",
+          "animalId": "A03"
+        }],
+        "timeLimit": 126,
+        "parTime": 70,
+        "difficulty": 5.858,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2393006178,
+        "solutions": [[{
+          "uid": "L041-01",
+          "rotation": 0,
+          "anchor": [1, 4]
+        }, {
+          "uid": "L041-02",
+          "rotation": 1,
+          "anchor": [1, 7]
+        }, {
+          "uid": "L041-03",
+          "rotation": 1,
+          "anchor": [4, 5]
+        }, {
+          "uid": "L041-04",
+          "rotation": 0,
+          "anchor": [5, 3]
+        }, {
+          "uid": "L041-05",
+          "rotation": 1,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L041-06",
+          "rotation": 3,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L041-07",
+          "rotation": 2,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L041-08",
+          "rotation": 1,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L041-09",
+          "rotation": 0,
+          "anchor": [4, 8]
+        }, {
+          "uid": "L041-10",
+          "rotation": 1,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L041-11",
+          "rotation": 1,
+          "anchor": [8, 3]
+        }, {
+          "uid": "L041-12",
+          "rotation": 1,
+          "anchor": [8, 1]
+        }, {
+          "uid": "L041-13",
+          "rotation": 1,
+          "anchor": [8, 6]
+        }, {
+          "uid": "L041-14",
+          "rotation": 0,
+          "anchor": [5, 7]
+        }, {
+          "uid": "L041-15",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L041-16",
+          "rotation": 0,
+          "anchor": [6, 9]
+        }, {
+          "uid": "L041-17",
+          "rotation": 0,
+          "anchor": [6, 3]
+        }, {
+          "uid": "L041-18",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 75,
+          "nodes": 30974,
+          "solutionCount": 32,
+          "shapeComplexity": 2.9444444444444446,
+          "holeRatio": 0.25
+        }
+      }, {
+        "id": "L042",
+        "chapter": 5,
+        "rows": 10,
+        "cols": 10,
+        "mask": [".##.##....", "..#.....#.", "..#..#..##", "....#.....", "..........", ".#....#.#.", ".#........", "........#.", "..........", "###......#"],
+        "animals": [{
+          "uid": "L042-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L042-02",
+          "animalId": "A20"
+        }, {
+          "uid": "L042-03",
+          "animalId": "A19"
+        }, {
+          "uid": "L042-04",
+          "animalId": "A16"
+        }, {
+          "uid": "L042-05",
+          "animalId": "A16"
+        }, {
+          "uid": "L042-06",
+          "animalId": "A16"
+        }, {
+          "uid": "L042-07",
+          "animalId": "A16"
+        }, {
+          "uid": "L042-08",
+          "animalId": "A17"
+        }, {
+          "uid": "L042-09",
+          "animalId": "A08"
+        }, {
+          "uid": "L042-10",
+          "animalId": "A10"
+        }, {
+          "uid": "L042-11",
+          "animalId": "A12"
+        }, {
+          "uid": "L042-12",
+          "animalId": "A13"
+        }, {
+          "uid": "L042-13",
+          "animalId": "A13"
+        }, {
+          "uid": "L042-14",
+          "animalId": "A06"
+        }, {
+          "uid": "L042-15",
+          "animalId": "A06"
+        }, {
+          "uid": "L042-16",
+          "animalId": "A07"
+        }, {
+          "uid": "L042-17",
+          "animalId": "A04"
+        }, {
+          "uid": "L042-18",
+          "animalId": "A01"
+        }, {
+          "uid": "L042-19",
+          "animalId": "A02"
+        }],
+        "timeLimit": 133,
+        "parTime": 74,
+        "difficulty": 6.059,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2737297169,
+        "solutions": [[{
+          "uid": "L042-01",
+          "rotation": 3,
+          "anchor": [3, 7]
+        }, {
+          "uid": "L042-02",
+          "rotation": 0,
+          "anchor": [2, 4]
+        }, {
+          "uid": "L042-03",
+          "rotation": 1,
+          "anchor": [0, 7]
+        }, {
+          "uid": "L042-04",
+          "rotation": 0,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L042-05",
+          "rotation": 3,
+          "anchor": [6, 7]
+        }, {
+          "uid": "L042-06",
+          "rotation": 0,
+          "anchor": [5, 3]
+        }, {
+          "uid": "L042-07",
+          "rotation": 1,
+          "anchor": [5, 1]
+        }, {
+          "uid": "L042-08",
+          "rotation": 1,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L042-09",
+          "rotation": 0,
+          "anchor": [8, 3]
+        }, {
+          "uid": "L042-10",
+          "rotation": 1,
+          "anchor": [7, 3]
+        }, {
+          "uid": "L042-11",
+          "rotation": 3,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L042-12",
+          "rotation": 1,
+          "anchor": [8, 5]
+        }, {
+          "uid": "L042-13",
+          "rotation": 0,
+          "anchor": [4, 6]
+        }, {
+          "uid": "L042-14",
+          "rotation": 0,
+          "anchor": [6, 0]
+        }, {
+          "uid": "L042-15",
+          "rotation": 0,
+          "anchor": [6, 9]
+        }, {
+          "uid": "L042-16",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L042-17",
+          "rotation": 1,
+          "anchor": [9, 0]
+        }, {
+          "uid": "L042-18",
+          "rotation": 0,
+          "anchor": [9, 8]
+        }, {
+          "uid": "L042-19",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 80,
+          "nodes": 50001,
+          "solutionCount": 24,
+          "shapeComplexity": 3,
+          "holeRatio": 0.19999999999999996
+        }
+      }, {
+        "id": "L043",
+        "chapter": 5,
+        "rows": 10,
+        "cols": 11,
+        "mask": ["#.........#", "..........#", "#.........#", "#.##.#.#..#", "...#.#.#...", "#.#.......#", "#.#....#..#", "........#.#", "...........", "...#......#"],
+        "animals": [{
+          "uid": "L043-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L043-02",
+          "animalId": "A19"
+        }, {
+          "uid": "L043-03",
+          "animalId": "A14"
+        }, {
+          "uid": "L043-04",
+          "animalId": "A14"
+        }, {
+          "uid": "L043-05",
+          "animalId": "A14"
+        }, {
+          "uid": "L043-06",
+          "animalId": "A14"
+        }, {
+          "uid": "L043-07",
+          "animalId": "A17"
+        }, {
+          "uid": "L043-08",
+          "animalId": "A17"
+        }, {
+          "uid": "L043-09",
+          "animalId": "A17"
+        }, {
+          "uid": "L043-10",
+          "animalId": "A18"
+        }, {
+          "uid": "L043-11",
+          "animalId": "A18"
+        }, {
+          "uid": "L043-12",
+          "animalId": "A08"
+        }, {
+          "uid": "L043-13",
+          "animalId": "A10"
+        }, {
+          "uid": "L043-14",
+          "animalId": "A11"
+        }, {
+          "uid": "L043-15",
+          "animalId": "A11"
+        }, {
+          "uid": "L043-16",
+          "animalId": "A07"
+        }, {
+          "uid": "L043-17",
+          "animalId": "A04"
+        }, {
+          "uid": "L043-18",
+          "animalId": "A04"
+        }, {
+          "uid": "L043-19",
+          "animalId": "A01"
+        }, {
+          "uid": "L043-20",
+          "animalId": "A01"
+        }, {
+          "uid": "L043-21",
+          "animalId": "A03"
+        }],
+        "timeLimit": 142,
+        "parTime": 79,
+        "difficulty": 6.171,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3864404932,
+        "solutions": [[{
+          "uid": "L043-01",
+          "rotation": 1,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L043-02",
+          "rotation": 1,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L043-03",
+          "rotation": 0,
+          "anchor": [8, 7]
+        }, {
+          "uid": "L043-04",
+          "rotation": 0,
+          "anchor": [0, 6]
+        }, {
+          "uid": "L043-05",
+          "rotation": 0,
           "anchor": [0, 3]
-        }]]
+        }, {
+          "uid": "L043-06",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L043-07",
+          "rotation": 1,
+          "anchor": [6, 3]
+        }, {
+          "uid": "L043-08",
+          "rotation": 1,
+          "anchor": [8, 2]
+        }, {
+          "uid": "L043-09",
+          "rotation": 1,
+          "anchor": [9, 2]
+        }, {
+          "uid": "L043-10",
+          "rotation": 0,
+          "anchor": [3, 5]
+        }, {
+          "uid": "L043-11",
+          "rotation": 2,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L043-12",
+          "rotation": 0,
+          "anchor": [4, 5]
+        }, {
+          "uid": "L043-13",
+          "rotation": 0,
+          "anchor": [2, 8]
+        }, {
+          "uid": "L043-14",
+          "rotation": 3,
+          "anchor": [4, 8]
+        }, {
+          "uid": "L043-15",
+          "rotation": 0,
+          "anchor": [7, 7]
+        }, {
+          "uid": "L043-16",
+          "rotation": 2,
+          "anchor": [2, 0]
+        }, {
+          "uid": "L043-17",
+          "rotation": 0,
+          "anchor": [1, 9]
+        }, {
+          "uid": "L043-18",
+          "rotation": 1,
+          "anchor": [0, 8]
+        }, {
+          "uid": "L043-19",
+          "rotation": 0,
+          "anchor": [7, 2]
+        }, {
+          "uid": "L043-20",
+          "rotation": 0,
+          "anchor": [7, 5]
+        }, {
+          "uid": "L043-21",
+          "rotation": 0,
+          "anchor": [10, 4]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 85,
+          "nodes": 50001,
+          "solutionCount": 24,
+          "shapeComplexity": 2.9047619047619047,
+          "holeRatio": 0.2272727272727273
+        }
+      }, {
+        "id": "L044",
+        "chapter": 5,
+        "rows": 10,
+        "cols": 11,
+        "mask": ["...##...###", ".##........", ".....##..#.", "...........", ".....#..#..", ".##......#.", ".#.........", ".#.....#.#.", "........#..", ".....#.##.."],
+        "animals": [{
+          "uid": "L044-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L044-02",
+          "animalId": "A14"
+        }, {
+          "uid": "L044-03",
+          "animalId": "A14"
+        }, {
+          "uid": "L044-04",
+          "animalId": "A14"
+        }, {
+          "uid": "L044-05",
+          "animalId": "A16"
+        }, {
+          "uid": "L044-06",
+          "animalId": "A17"
+        }, {
+          "uid": "L044-07",
+          "animalId": "A18"
+        }, {
+          "uid": "L044-08",
+          "animalId": "A18"
+        }, {
+          "uid": "L044-09",
+          "animalId": "A08"
+        }, {
+          "uid": "L044-10",
+          "animalId": "A08"
+        }, {
+          "uid": "L044-11",
+          "animalId": "A08"
+        }, {
+          "uid": "L044-12",
+          "animalId": "A08"
+        }, {
+          "uid": "L044-13",
+          "animalId": "A09"
+        }, {
+          "uid": "L044-14",
+          "animalId": "A10"
+        }, {
+          "uid": "L044-15",
+          "animalId": "A10"
+        }, {
+          "uid": "L044-16",
+          "animalId": "A10"
+        }, {
+          "uid": "L044-17",
+          "animalId": "A11"
+        }, {
+          "uid": "L044-18",
+          "animalId": "A12"
+        }, {
+          "uid": "L044-19",
+          "animalId": "A04"
+        }, {
+          "uid": "L044-20",
+          "animalId": "A02"
+        }, {
+          "uid": "L044-21",
+          "animalId": "A03"
+        }],
+        "timeLimit": 144,
+        "parTime": 80,
+        "difficulty": 6.238,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 865487054,
+        "solutions": [[{
+          "uid": "L044-01",
+          "rotation": 2,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L044-02",
+          "rotation": 0,
+          "anchor": [4, 5]
+        }, {
+          "uid": "L044-03",
+          "rotation": 0,
+          "anchor": [5, 7]
+        }, {
+          "uid": "L044-04",
+          "rotation": 0,
+          "anchor": [7, 5]
+        }, {
+          "uid": "L044-05",
+          "rotation": 0,
+          "anchor": [2, 6]
+        }, {
+          "uid": "L044-06",
+          "rotation": 1,
+          "anchor": [3, 1]
+        }, {
+          "uid": "L044-07",
+          "rotation": 0,
+          "anchor": [4, 1]
+        }, {
+          "uid": "L044-08",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L044-09",
+          "rotation": 0,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L044-10",
+          "rotation": 0,
+          "anchor": [6, 4]
+        }, {
+          "uid": "L044-11",
+          "rotation": 0,
+          "anchor": [9, 8]
+        }, {
+          "uid": "L044-12",
+          "rotation": 0,
+          "anchor": [3, 8]
+        }, {
+          "uid": "L044-13",
+          "rotation": 1,
+          "anchor": [8, 2]
+        }, {
+          "uid": "L044-14",
+          "rotation": 1,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L044-15",
+          "rotation": 1,
+          "anchor": [10, 4]
+        }, {
+          "uid": "L044-16",
+          "rotation": 1,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L044-17",
+          "rotation": 2,
+          "anchor": [9, 1]
+        }, {
+          "uid": "L044-18",
+          "rotation": 2,
+          "anchor": [0, 8]
+        }, {
+          "uid": "L044-19",
+          "rotation": 1,
+          "anchor": [4, 4]
+        }, {
+          "uid": "L044-20",
+          "rotation": 0,
+          "anchor": [4, 7]
+        }, {
+          "uid": "L044-21",
+          "rotation": 0,
+          "anchor": [8, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 87,
+          "nodes": 50001,
+          "solutionCount": 12,
+          "shapeComplexity": 2.761904761904762,
+          "holeRatio": 0.2090909090909091
+        }
+      }, {
+        "id": "L045",
+        "chapter": 5,
+        "rows": 12,
+        "cols": 10,
+        "mask": ["...#......", ".#.....#..", "#...#..##.", "#..#......", ".....##...", ".....##...", "..........", "........#.", "#.........", "......#...", "....#...##", "..###..###"],
+        "animals": [{
+          "uid": "L045-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L045-02",
+          "animalId": "A19"
+        }, {
+          "uid": "L045-03",
+          "animalId": "A14"
+        }, {
+          "uid": "L045-04",
+          "animalId": "A15"
+        }, {
+          "uid": "L045-05",
+          "animalId": "A15"
+        }, {
+          "uid": "L045-06",
+          "animalId": "A16"
+        }, {
+          "uid": "L045-07",
+          "animalId": "A16"
+        }, {
+          "uid": "L045-08",
+          "animalId": "A17"
+        }, {
+          "uid": "L045-09",
+          "animalId": "A17"
+        }, {
+          "uid": "L045-10",
+          "animalId": "A18"
+        }, {
+          "uid": "L045-11",
+          "animalId": "A18"
+        }, {
+          "uid": "L045-12",
+          "animalId": "A08"
+        }, {
+          "uid": "L045-13",
+          "animalId": "A08"
+        }, {
+          "uid": "L045-14",
+          "animalId": "A09"
+        }, {
+          "uid": "L045-15",
+          "animalId": "A09"
+        }, {
+          "uid": "L045-16",
+          "animalId": "A11"
+        }, {
+          "uid": "L045-17",
+          "animalId": "A11"
+        }, {
+          "uid": "L045-18",
+          "animalId": "A12"
+        }, {
+          "uid": "L045-19",
+          "animalId": "A06"
+        }, {
+          "uid": "L045-20",
+          "animalId": "A04"
+        }, {
+          "uid": "L045-21",
+          "animalId": "A02"
+        }, {
+          "uid": "L045-22",
+          "animalId": "A03"
+        }, {
+          "uid": "L045-23",
+          "animalId": "A03"
+        }],
+        "timeLimit": 158,
+        "parTime": 88,
+        "difficulty": 6.324,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 4042350215,
+        "solutions": [[{
+          "uid": "L045-01",
+          "rotation": 0,
+          "anchor": [0, 9]
+        }, {
+          "uid": "L045-02",
+          "rotation": 0,
+          "anchor": [2, 6]
+        }, {
+          "uid": "L045-03",
+          "rotation": 0,
+          "anchor": [7, 3]
+        }, {
+          "uid": "L045-04",
+          "rotation": 0,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L045-05",
+          "rotation": 2,
+          "anchor": [3, 9]
+        }, {
+          "uid": "L045-06",
+          "rotation": 3,
+          "anchor": [5, 2]
+        }, {
+          "uid": "L045-07",
+          "rotation": 0,
+          "anchor": [2, 1]
+        }, {
+          "uid": "L045-08",
+          "rotation": 1,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L045-09",
+          "rotation": 1,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L045-10",
+          "rotation": 2,
+          "anchor": [5, 7]
+        }, {
+          "uid": "L045-11",
+          "rotation": 2,
+          "anchor": [7, 0]
+        }, {
+          "uid": "L045-12",
+          "rotation": 0,
+          "anchor": [8, 8]
+        }, {
+          "uid": "L045-13",
+          "rotation": 0,
+          "anchor": [2, 4]
+        }, {
+          "uid": "L045-14",
+          "rotation": 1,
+          "anchor": [0, 6]
+        }, {
+          "uid": "L045-15",
+          "rotation": 0,
+          "anchor": [5, 10]
+        }, {
+          "uid": "L045-16",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L045-17",
+          "rotation": 3,
+          "anchor": [5, 5]
+        }, {
+          "uid": "L045-18",
+          "rotation": 1,
+          "anchor": [8, 5]
+        }, {
+          "uid": "L045-19",
+          "rotation": 0,
+          "anchor": [4, 8]
+        }, {
+          "uid": "L045-20",
+          "rotation": 1,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L045-21",
+          "rotation": 0,
+          "anchor": [9, 3]
+        }, {
+          "uid": "L045-22",
+          "rotation": 0,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L045-23",
+          "rotation": 0,
+          "anchor": [8, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 95,
+          "nodes": 37238,
+          "solutionCount": 32,
+          "shapeComplexity": 3,
+          "holeRatio": 0.20833333333333337
+        }
+      }, {
+        "id": "L046",
+        "chapter": 5,
+        "rows": 12,
+        "cols": 10,
+        "mask": ["####.....#", "#.........", "..........", "..........", "..........", "#..#.#.#..", "#........#", "..........", "..........", ".#........", "..........", "#.##..###."],
+        "animals": [{
+          "uid": "L046-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L046-02",
+          "animalId": "A20"
+        }, {
+          "uid": "L046-03",
+          "animalId": "A19"
+        }, {
+          "uid": "L046-04",
+          "animalId": "A14"
+        }, {
+          "uid": "L046-05",
+          "animalId": "A14"
+        }, {
+          "uid": "L046-06",
+          "animalId": "A15"
+        }, {
+          "uid": "L046-07",
+          "animalId": "A15"
+        }, {
+          "uid": "L046-08",
+          "animalId": "A17"
+        }, {
+          "uid": "L046-09",
+          "animalId": "A17"
+        }, {
+          "uid": "L046-10",
+          "animalId": "A08"
+        }, {
+          "uid": "L046-11",
+          "animalId": "A08"
+        }, {
+          "uid": "L046-12",
+          "animalId": "A08"
+        }, {
+          "uid": "L046-13",
+          "animalId": "A08"
+        }, {
+          "uid": "L046-14",
+          "animalId": "A09"
+        }, {
+          "uid": "L046-15",
+          "animalId": "A11"
+        }, {
+          "uid": "L046-16",
+          "animalId": "A12"
+        }, {
+          "uid": "L046-17",
+          "animalId": "A13"
+        }, {
+          "uid": "L046-18",
+          "animalId": "A06"
+        }, {
+          "uid": "L046-19",
+          "animalId": "A06"
+        }, {
+          "uid": "L046-20",
+          "animalId": "A07"
+        }, {
+          "uid": "L046-21",
+          "animalId": "A07"
+        }, {
+          "uid": "L046-22",
+          "animalId": "A04"
+        }, {
+          "uid": "L046-23",
+          "animalId": "A04"
+        }, {
+          "uid": "L046-24",
+          "animalId": "A03"
+        }],
+        "timeLimit": 167,
+        "parTime": 93,
+        "difficulty": 6.499,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3972060424,
+        "solutions": [[{
+          "uid": "L046-01",
+          "rotation": 0,
+          "anchor": [4, 7]
+        }, {
+          "uid": "L046-02",
+          "rotation": 2,
+          "anchor": [6, 8]
+        }, {
+          "uid": "L046-03",
+          "rotation": 0,
+          "anchor": [2, 8]
+        }, {
+          "uid": "L046-04",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L046-05",
+          "rotation": 0,
+          "anchor": [6, 0]
+        }, {
+          "uid": "L046-06",
+          "rotation": 1,
+          "anchor": [1, 1]
+        }, {
+          "uid": "L046-07",
+          "rotation": 2,
+          "anchor": [2, 4]
+        }, {
+          "uid": "L046-08",
+          "rotation": 1,
+          "anchor": [9, 7]
+        }, {
+          "uid": "L046-09",
+          "rotation": 1,
+          "anchor": [1, 4]
+        }, {
+          "uid": "L046-10",
+          "rotation": 0,
+          "anchor": [7, 3]
+        }, {
+          "uid": "L046-11",
+          "rotation": 0,
+          "anchor": [4, 10]
+        }, {
+          "uid": "L046-12",
+          "rotation": 0,
+          "anchor": [7, 6]
+        }, {
+          "uid": "L046-13",
+          "rotation": 0,
+          "anchor": [2, 6]
+        }, {
+          "uid": "L046-14",
+          "rotation": 1,
+          "anchor": [0, 9]
+        }, {
+          "uid": "L046-15",
+          "rotation": 3,
+          "anchor": [4, 5]
+        }, {
+          "uid": "L046-16",
+          "rotation": 1,
+          "anchor": [4, 2]
+        }, {
+          "uid": "L046-17",
+          "rotation": 1,
+          "anchor": [8, 1]
+        }, {
+          "uid": "L046-18",
+          "rotation": 1,
+          "anchor": [6, 2]
+        }, {
+          "uid": "L046-19",
+          "rotation": 1,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L046-20",
+          "rotation": 3,
+          "anchor": [8, 4]
+        }, {
+          "uid": "L046-21",
+          "rotation": 2,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L046-22",
+          "rotation": 0,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L046-23",
+          "rotation": 1,
+          "anchor": [0, 7]
+        }, {
+          "uid": "L046-24",
+          "rotation": 0,
+          "anchor": [8, 0]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 101,
+          "nodes": 50001,
+          "solutionCount": 16,
+          "shapeComplexity": 2.875,
+          "holeRatio": 0.15833333333333333
+        }
+      }, {
+        "id": "L047",
+        "chapter": 5,
+        "rows": 11,
+        "cols": 12,
+        "mask": ["#...#..#...#", "#...#......#", "...........#", ".#...####...", "........#.#.", "....#.......", "....###...#.", "......#..#..", "#...........", "#...#....#..", "#....#......"],
+        "animals": [{
+          "uid": "L047-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L047-02",
+          "animalId": "A20"
+        }, {
+          "uid": "L047-03",
+          "animalId": "A19"
+        }, {
+          "uid": "L047-04",
+          "animalId": "A19"
+        }, {
+          "uid": "L047-05",
+          "animalId": "A19"
+        }, {
+          "uid": "L047-06",
+          "animalId": "A14"
+        }, {
+          "uid": "L047-07",
+          "animalId": "A14"
+        }, {
+          "uid": "L047-08",
+          "animalId": "A14"
+        }, {
+          "uid": "L047-09",
+          "animalId": "A15"
+        }, {
+          "uid": "L047-10",
+          "animalId": "A16"
+        }, {
+          "uid": "L047-11",
+          "animalId": "A16"
+        }, {
+          "uid": "L047-12",
+          "animalId": "A18"
+        }, {
+          "uid": "L047-13",
+          "animalId": "A18"
+        }, {
+          "uid": "L047-14",
+          "animalId": "A18"
+        }, {
+          "uid": "L047-15",
+          "animalId": "A08"
+        }, {
+          "uid": "L047-16",
+          "animalId": "A10"
+        }, {
+          "uid": "L047-17",
+          "animalId": "A11"
+        }, {
+          "uid": "L047-18",
+          "animalId": "A06"
+        }, {
+          "uid": "L047-19",
+          "animalId": "A06"
+        }, {
+          "uid": "L047-20",
+          "animalId": "A04"
+        }, {
+          "uid": "L047-21",
+          "animalId": "A04"
+        }, {
+          "uid": "L047-22",
+          "animalId": "A01"
+        }, {
+          "uid": "L047-23",
+          "animalId": "A02"
+        }, {
+          "uid": "L047-24",
+          "animalId": "A02"
+        }],
+        "timeLimit": 173,
+        "parTime": 96,
+        "difficulty": 6.655,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 2900625753,
+        "solutions": [[{
+          "uid": "L047-01",
+          "rotation": 1,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L047-02",
+          "rotation": 3,
+          "anchor": [5, 0]
+        }, {
+          "uid": "L047-03",
+          "rotation": 1,
+          "anchor": [1, 5]
+        }, {
+          "uid": "L047-04",
+          "rotation": 1,
+          "anchor": [5, 4]
+        }, {
+          "uid": "L047-05",
+          "rotation": 1,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L047-06",
+          "rotation": 0,
+          "anchor": [8, 4]
+        }, {
+          "uid": "L047-07",
+          "rotation": 0,
+          "anchor": [4, 7]
+        }, {
+          "uid": "L047-08",
+          "rotation": 0,
+          "anchor": [9, 7]
+        }, {
+          "uid": "L047-09",
+          "rotation": 0,
+          "anchor": [8, 1]
+        }, {
+          "uid": "L047-10",
+          "rotation": 2,
+          "anchor": [1, 7]
+        }, {
+          "uid": "L047-11",
+          "rotation": 0,
+          "anchor": [7, 6]
+        }, {
+          "uid": "L047-12",
+          "rotation": 3,
+          "anchor": [1, 8]
+        }, {
+          "uid": "L047-13",
+          "rotation": 0,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L047-14",
+          "rotation": 0,
+          "anchor": [8, 8]
+        }, {
+          "uid": "L047-15",
+          "rotation": 0,
+          "anchor": [6, 9]
+        }, {
+          "uid": "L047-16",
+          "rotation": 1,
+          "anchor": [11, 4]
+        }, {
+          "uid": "L047-17",
+          "rotation": 0,
+          "anchor": [0, 5]
+        }, {
+          "uid": "L047-18",
+          "rotation": 0,
+          "anchor": [9, 3]
+        }, {
+          "uid": "L047-19",
+          "rotation": 0,
+          "anchor": [8, 0]
+        }, {
+          "uid": "L047-20",
+          "rotation": 1,
+          "anchor": [11, 9]
+        }, {
+          "uid": "L047-21",
+          "rotation": 0,
+          "anchor": [3, 7]
+        }, {
+          "uid": "L047-22",
+          "rotation": 0,
+          "anchor": [1, 2]
+        }, {
+          "uid": "L047-23",
+          "rotation": 0,
+          "anchor": [4, 10]
+        }, {
+          "uid": "L047-24",
+          "rotation": 0,
+          "anchor": [9, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 104,
+          "nodes": 50001,
+          "solutionCount": 24,
+          "shapeComplexity": 3.1666666666666665,
+          "holeRatio": 0.21212121212121215
+        }
+      }, {
+        "id": "L048",
+        "chapter": 5,
+        "rows": 11,
+        "cols": 12,
+        "mask": ["............", "............", "....#.##....", "............", "......##....", "##....##.##.", "..........#.", "......#.....", ".........#.#", "..#.........", "....#.####.#"],
+        "animals": [{
+          "uid": "L048-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L048-02",
+          "animalId": "A20"
+        }, {
+          "uid": "L048-03",
+          "animalId": "A19"
+        }, {
+          "uid": "L048-04",
+          "animalId": "A19"
+        }, {
+          "uid": "L048-05",
+          "animalId": "A14"
+        }, {
+          "uid": "L048-06",
+          "animalId": "A15"
+        }, {
+          "uid": "L048-07",
+          "animalId": "A15"
+        }, {
+          "uid": "L048-08",
+          "animalId": "A15"
+        }, {
+          "uid": "L048-09",
+          "animalId": "A16"
+        }, {
+          "uid": "L048-10",
+          "animalId": "A17"
+        }, {
+          "uid": "L048-11",
+          "animalId": "A17"
+        }, {
+          "uid": "L048-12",
+          "animalId": "A18"
+        }, {
+          "uid": "L048-13",
+          "animalId": "A18"
+        }, {
+          "uid": "L048-14",
+          "animalId": "A18"
+        }, {
+          "uid": "L048-15",
+          "animalId": "A18"
+        }, {
+          "uid": "L048-16",
+          "animalId": "A08"
+        }, {
+          "uid": "L048-17",
+          "animalId": "A09"
+        }, {
+          "uid": "L048-18",
+          "animalId": "A09"
+        }, {
+          "uid": "L048-19",
+          "animalId": "A10"
+        }, {
+          "uid": "L048-20",
+          "animalId": "A10"
+        }, {
+          "uid": "L048-21",
+          "animalId": "A12"
+        }, {
+          "uid": "L048-22",
+          "animalId": "A01"
+        }, {
+          "uid": "L048-23",
+          "animalId": "A01"
+        }, {
+          "uid": "L048-24",
+          "animalId": "A03"
+        }],
+        "timeLimit": 182,
+        "parTime": 101,
+        "difficulty": 6.817,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3019758984,
+        "solutions": [[{
+          "uid": "L048-01",
+          "rotation": 3,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L048-02",
+          "rotation": 2,
+          "anchor": [2, 3]
+        }, {
+          "uid": "L048-03",
+          "rotation": 1,
+          "anchor": [3, 6]
+        }, {
+          "uid": "L048-04",
+          "rotation": 0,
+          "anchor": [1, 6]
+        }, {
+          "uid": "L048-05",
+          "rotation": 0,
+          "anchor": [9, 8]
+        }, {
+          "uid": "L048-06",
+          "rotation": 0,
+          "anchor": [1, 9]
+        }, {
+          "uid": "L048-07",
+          "rotation": 3,
+          "anchor": [6, 6]
+        }, {
+          "uid": "L048-08",
+          "rotation": 1,
+          "anchor": [8, 4]
+        }, {
+          "uid": "L048-09",
+          "rotation": 1,
+          "anchor": [3, 8]
+        }, {
+          "uid": "L048-10",
+          "rotation": 1,
+          "anchor": [0, 6]
+        }, {
+          "uid": "L048-11",
+          "rotation": 1,
+          "anchor": [5, 1]
+        }, {
+          "uid": "L048-12",
+          "rotation": 3,
+          "anchor": [6, 1]
+        }, {
+          "uid": "L048-13",
+          "rotation": 3,
+          "anchor": [6, 7]
+        }, {
+          "uid": "L048-14",
+          "rotation": 0,
+          "anchor": [9, 0]
+        }, {
+          "uid": "L048-15",
+          "rotation": 3,
+          "anchor": [9, 5]
+        }, {
+          "uid": "L048-16",
+          "rotation": 0,
+          "anchor": [10, 0]
+        }, {
+          "uid": "L048-17",
+          "rotation": 0,
+          "anchor": [6, 0]
+        }, {
+          "uid": "L048-18",
+          "rotation": 0,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L048-19",
+          "rotation": 0,
+          "anchor": [3, 0]
+        }, {
+          "uid": "L048-20",
+          "rotation": 1,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L048-21",
+          "rotation": 0,
+          "anchor": [9, 3]
+        }, {
+          "uid": "L048-22",
+          "rotation": 0,
+          "anchor": [11, 4]
+        }, {
+          "uid": "L048-23",
+          "rotation": 0,
+          "anchor": [5, 10]
+        }, {
+          "uid": "L048-24",
+          "rotation": 0,
+          "anchor": [4, 1]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 110,
+          "nodes": 50001,
+          "solutionCount": 24,
+          "shapeComplexity": 3.4166666666666665,
+          "holeRatio": 0.16666666666666663
+        }
+      }, {
+        "id": "L049",
+        "chapter": 5,
+        "rows": 11,
+        "cols": 12,
+        "mask": [".......#####", ".....#......", ".........#.#", "...........#", "............", ".#..........", "....#...#...", "............", "...#.......#", "#...........", "#....##.##.#"],
+        "animals": [{
+          "uid": "L049-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L049-02",
+          "animalId": "A20"
+        }, {
+          "uid": "L049-03",
+          "animalId": "A19"
+        }, {
+          "uid": "L049-04",
+          "animalId": "A19"
+        }, {
+          "uid": "L049-05",
+          "animalId": "A14"
+        }, {
+          "uid": "L049-06",
+          "animalId": "A14"
+        }, {
+          "uid": "L049-07",
+          "animalId": "A14"
+        }, {
+          "uid": "L049-08",
+          "animalId": "A15"
+        }, {
+          "uid": "L049-09",
+          "animalId": "A16"
+        }, {
+          "uid": "L049-10",
+          "animalId": "A16"
+        }, {
+          "uid": "L049-11",
+          "animalId": "A17"
+        }, {
+          "uid": "L049-12",
+          "animalId": "A17"
+        }, {
+          "uid": "L049-13",
+          "animalId": "A17"
+        }, {
+          "uid": "L049-14",
+          "animalId": "A17"
+        }, {
+          "uid": "L049-15",
+          "animalId": "A18"
+        }, {
+          "uid": "L049-16",
+          "animalId": "A08"
+        }, {
+          "uid": "L049-17",
+          "animalId": "A09"
+        }, {
+          "uid": "L049-18",
+          "animalId": "A10"
+        }, {
+          "uid": "L049-19",
+          "animalId": "A11"
+        }, {
+          "uid": "L049-20",
+          "animalId": "A13"
+        }, {
+          "uid": "L049-21",
+          "animalId": "A07"
+        }, {
+          "uid": "L049-22",
+          "animalId": "A07"
+        }, {
+          "uid": "L049-23",
+          "animalId": "A02"
+        }, {
+          "uid": "L049-24",
+          "animalId": "A03"
+        }],
+        "timeLimit": 184,
+        "parTime": 102,
+        "difficulty": 7.22,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 1175167191,
+        "solutions": [[{
+          "uid": "L049-01",
+          "rotation": 3,
+          "anchor": [2, 3]
+        }, {
+          "uid": "L049-02",
+          "rotation": 1,
+          "anchor": [1, 0]
+        }, {
+          "uid": "L049-03",
+          "rotation": 1,
+          "anchor": [1, 6]
+        }, {
+          "uid": "L049-04",
+          "rotation": 0,
+          "anchor": [4, 7]
+        }, {
+          "uid": "L049-05",
+          "rotation": 0,
+          "anchor": [6, 8]
+        }, {
+          "uid": "L049-06",
+          "rotation": 0,
+          "anchor": [9, 8]
+        }, {
+          "uid": "L049-07",
+          "rotation": 0,
+          "anchor": [8, 6]
+        }, {
+          "uid": "L049-08",
+          "rotation": 2,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L049-09",
+          "rotation": 0,
+          "anchor": [1, 8]
+        }, {
+          "uid": "L049-10",
+          "rotation": 0,
+          "anchor": [6, 3]
+        }, {
+          "uid": "L049-11",
+          "rotation": 0,
+          "anchor": [4, 2]
+        }, {
+          "uid": "L049-12",
+          "rotation": 1,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L049-13",
+          "rotation": 0,
+          "anchor": [7, 1]
+        }, {
+          "uid": "L049-14",
+          "rotation": 1,
+          "anchor": [10, 2]
+        }, {
+          "uid": "L049-15",
+          "rotation": 1,
+          "anchor": [7, 5]
+        }, {
+          "uid": "L049-16",
+          "rotation": 0,
+          "anchor": [8, 3]
+        }, {
+          "uid": "L049-17",
+          "rotation": 1,
+          "anchor": [5, 5]
+        }, {
+          "uid": "L049-18",
+          "rotation": 1,
+          "anchor": [11, 4]
+        }, {
+          "uid": "L049-19",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L049-20",
+          "rotation": 2,
+          "anchor": [2, 9]
+        }, {
+          "uid": "L049-21",
+          "rotation": 2,
+          "anchor": [0, 3]
+        }, {
+          "uid": "L049-22",
+          "rotation": 2,
+          "anchor": [4, 3]
+        }, {
+          "uid": "L049-23",
+          "rotation": 0,
+          "anchor": [8, 8]
+        }, {
+          "uid": "L049-24",
+          "rotation": 0,
+          "anchor": [6, 8]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 111,
+          "nodes": 50001,
+          "solutionCount": 4,
+          "shapeComplexity": 3.4166666666666665,
+          "holeRatio": 0.15909090909090906
+        }
+      }, {
+        "id": "L050",
+        "chapter": 5,
+        "rows": 12,
+        "cols": 12,
+        "mask": ["#..#....#.#.", ".......#....", "...#.#......", "............", ".#.#........", ".#..#.#...#.", "..........#.", "...#...#..#.", "......##..#.", "....#.......", "#...........", "#......###.."],
+        "animals": [{
+          "uid": "L050-01",
+          "animalId": "A20"
+        }, {
+          "uid": "L050-02",
+          "animalId": "A20"
+        }, {
+          "uid": "L050-03",
+          "animalId": "A20"
+        }, {
+          "uid": "L050-04",
+          "animalId": "A20"
+        }, {
+          "uid": "L050-05",
+          "animalId": "A19"
+        }, {
+          "uid": "L050-06",
+          "animalId": "A14"
+        }, {
+          "uid": "L050-07",
+          "animalId": "A14"
+        }, {
+          "uid": "L050-08",
+          "animalId": "A14"
+        }, {
+          "uid": "L050-09",
+          "animalId": "A15"
+        }, {
+          "uid": "L050-10",
+          "animalId": "A15"
+        }, {
+          "uid": "L050-11",
+          "animalId": "A17"
+        }, {
+          "uid": "L050-12",
+          "animalId": "A17"
+        }, {
+          "uid": "L050-13",
+          "animalId": "A17"
+        }, {
+          "uid": "L050-14",
+          "animalId": "A17"
+        }, {
+          "uid": "L050-15",
+          "animalId": "A18"
+        }, {
+          "uid": "L050-16",
+          "animalId": "A08"
+        }, {
+          "uid": "L050-17",
+          "animalId": "A09"
+        }, {
+          "uid": "L050-18",
+          "animalId": "A09"
+        }, {
+          "uid": "L050-19",
+          "animalId": "A10"
+        }, {
+          "uid": "L050-20",
+          "animalId": "A11"
+        }, {
+          "uid": "L050-21",
+          "animalId": "A13"
+        }, {
+          "uid": "L050-22",
+          "animalId": "A06"
+        }, {
+          "uid": "L050-23",
+          "animalId": "A04"
+        }, {
+          "uid": "L050-24",
+          "animalId": "A01"
+        }],
+        "timeLimit": 194,
+        "parTime": 108,
+        "difficulty": 7.883,
+        "difficultyReviewed": false,
+        "generatorVersion": "gen-2.0.0",
+        "seed": 3900174992,
+        "solutions": [[{
+          "uid": "L050-01",
+          "rotation": 2,
+          "anchor": [4, 9]
+        }, {
+          "uid": "L050-02",
+          "rotation": 2,
+          "anchor": [7, 8]
+        }, {
+          "uid": "L050-03",
+          "rotation": 1,
+          "anchor": [7, 5]
+        }, {
+          "uid": "L050-04",
+          "rotation": 1,
+          "anchor": [6, 2]
+        }, {
+          "uid": "L050-05",
+          "rotation": 0,
+          "anchor": [10, 9]
+        }, {
+          "uid": "L050-06",
+          "rotation": 0,
+          "anchor": [8, 0]
+        }, {
+          "uid": "L050-07",
+          "rotation": 0,
+          "anchor": [9, 2]
+        }, {
+          "uid": "L050-08",
+          "rotation": 0,
+          "anchor": [3, 2]
+        }, {
+          "uid": "L050-09",
+          "rotation": 0,
+          "anchor": [1, 10]
+        }, {
+          "uid": "L050-10",
+          "rotation": 1,
+          "anchor": [5, 4]
+        }, {
+          "uid": "L050-11",
+          "rotation": 0,
+          "anchor": [2, 1]
+        }, {
+          "uid": "L050-12",
+          "rotation": 0,
+          "anchor": [1, 8]
+        }, {
+          "uid": "L050-13",
+          "rotation": 1,
+          "anchor": [2, 2]
+        }, {
+          "uid": "L050-14",
+          "rotation": 1,
+          "anchor": [11, 4]
+        }, {
+          "uid": "L050-15",
+          "rotation": 1,
+          "anchor": [0, 7]
+        }, {
+          "uid": "L050-16",
+          "rotation": 0,
+          "anchor": [0, 2]
+        }, {
+          "uid": "L050-17",
+          "rotation": 1,
+          "anchor": [3, 5]
+        }, {
+          "uid": "L050-18",
+          "rotation": 0,
+          "anchor": [0, 0]
+        }, {
+          "uid": "L050-19",
+          "rotation": 0,
+          "anchor": [4, 0]
+        }, {
+          "uid": "L050-20",
+          "rotation": 0,
+          "anchor": [0, 4]
+        }, {
+          "uid": "L050-21",
+          "rotation": 0,
+          "anchor": [1, 9]
+        }, {
+          "uid": "L050-22",
+          "rotation": 1,
+          "anchor": [11, 0]
+        }, {
+          "uid": "L050-23",
+          "rotation": 0,
+          "anchor": [5, 7]
+        }, {
+          "uid": "L050-24",
+          "rotation": 0,
+          "anchor": [9, 4]
+        }]],
+        "difficultyFeatures": {
+          "terrainCells": 118,
+          "nodes": 50001,
+          "solutionCount": 2,
+          "shapeComplexity": 3.5,
+          "holeRatio": 0.18055555555555558
+        }
       }]);
       cclegacy._RF.pop();
     }
   };
 });
 
-System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.ts', './bundled.generated.ts'], function (exports) {
-  var cclegacy, shapeBBox, SHAPE_BY_ID, ANIMALS;
+System.register("chunks:///_virtual/catMesh.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './shape.ts', './config.ts', './bundled.generated.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, cclegacy, shapeBBox, SHAPE_BY_ID, ANIMALS;
   return {
     setters: [function (module) {
+      _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
+    }, function (module) {
       cclegacy = module.cclegacy;
     }, function (module) {
       shapeBBox = module.shapeBBox;
@@ -3843,15 +7240,18 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
 
       // bake_a01.py writes camera-aligned XYZ, baked sRGB and uint16 triangles.
       // Keep the source immutable: callers flip Y and append their own shadow.
-      var loaf;
-      function installLoaf(buffer) {
+      var loaves = new Map();
+      function installLoaf(buffer, id) {
+        if (id === void 0) {
+          id = 'A01';
+        }
         var data = new DataView(buffer);
         var count = data.getUint32(4, true),
           faces = data.getUint32(8, true);
         var end = 12 + count * 16;
-        if (data.getUint32(0) !== 0x41303176 || !count || count >= 65535 || !faces || end + faces * 6 !== data.byteLength) throw new Error('Invalid A01 mesh');
-        for (var i = end; i < data.byteLength; i += 2) if (data.getUint16(i, true) >= count) throw new Error('Invalid A01 index');
-        loaf = data;
+        if (data.getUint32(0) !== 0x41303176 || !count || count >= 65535 || !faces || end + faces * 6 !== data.byteLength) throw new Error('Invalid baked cat mesh');
+        for (var i = end; i < data.byteLength; i += 2) if (data.getUint16(i, true) >= count) throw new Error('Invalid baked cat index');
+        loaves.set(id, data);
       }
 
       // Creator 3.8 builtin-unlit squares vertex colors, applies ACES and takes
@@ -3866,7 +7266,8 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
         return Math.sqrt((Math.sqrt(b * b + 4 * a * .14 * y) - b) / (2 * a));
       });
       function renderCatMesh(id, rotation) {
-        if (id === 'A01' && loaf) return loafMesh(loaf, rotation & 3, studioInput);
+        var loaf = loaves.get(id);
+        if (loaf) return loafMesh(loaf, rotation & 3, studioInput);
         return catMesh(id, rotation);
       }
       function loafMesh(data, turns, input) {
@@ -3900,7 +7301,9 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
       // Board coordinates in cells. Bake a broad upper-left light into the vertex
       // colors for the fixed orthographic camera, keeping one material per scene.
       function catMesh(id, rotation) {
-        if (id === 'A01' && loaf) return loafMesh(loaf, rotation & 3);
+        var _id;
+        var loaf = loaves.get(id);
+        if (loaf) return loafMesh(loaf, rotation & 3);
         var shape = SHAPE_BY_ID.get(catShapes[id]);
         if (!shape) throw new Error('Unknown cat pose ' + id);
         var positions = [],
@@ -4075,7 +7478,7 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
             colors: colors
           };
         }
-        var _id = {
+        var _ref9 = (_id = {
             A01: [0xffab48, 0xc96225],
             A02: [0x494356, 0x292435],
             A03: [milk, 0xdebbab],
@@ -4086,11 +7489,26 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
             A11: [0x988776, 0x463d38],
             A12: [0xffedcb, 0xa96847],
             A13: [0x8495b3, 0x39415b]
-          }[id],
-          fur = _id[0],
-          mark = _id[1];
+          }[id]) != null ? _id : [0xd9c2a5, 0x8a6b52],
+          fur = _ref9[0],
+          mark = _ref9[1];
         var point = id === 'A07',
           silver = id === 'A09';
+        // 第 4/5 章新增动物（5/6/8 格）只用数据接入，没有专属造型；按格画一个圆润占位，
+        // 保证 3D 预览仍落在形状轮廓内。
+        if (!['A02', 'A03', 'A04', 'A07', 'A09', 'A10', 'A11', 'A12', 'A13'].includes(id)) {
+          for (var _iterator = _createForOfIteratorHelperLoose(shape.cells), _step; !(_step = _iterator()).done;) {
+            var _step$value = _step.value,
+              _cx = _step$value[0],
+              _cy = _step$value[1];
+            oval(_cx + .5, _cy + .5, .32, .42, .38, .30, fur);
+          }
+          return {
+            positions: positions,
+            indices: indices,
+            colors: colors
+          };
+        }
         var tee = id === 'A12' || id === 'A13';
         var _long = point || silver || id === 'A04';
         var x = tee ? 1.5 : .5,
@@ -4180,7 +7598,7 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
 });
 
 System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './MeadowPreview.ts', './loadLoaf.ts', './shape.ts', './config.ts', './catMesh.ts', './bundled.generated.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, cclegacy, Node, director, Camera, Color, profiler, view, Material, MeshRenderer, utils, meadowPreview, loadLoaf, shapeCells, SHAPE_BY_ID, catShapes, renderCatMesh, LEVELS;
+  var _createForOfIteratorHelperLoose, cclegacy, Node, director, Camera, Color, profiler, view, Material, MeshRenderer, utils, meadowPreview, bakedCats, loadLoaf, shapeCells, SHAPE_BY_ID, catShapes, renderCatMesh, LEVELS;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -4198,6 +7616,7 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
     }, function (module) {
       meadowPreview = module.meadowPreview;
     }, function (module) {
+      bakedCats = module.bakedCats;
       loadLoaf = module.loadLoaf;
     }, function (module) {
       shapeCells = module.shapeCells;
@@ -4215,10 +7634,12 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
 
       // Opt-in Web inspection scene. No game session, save or platform initialization.
       function previewCats(query) {
-        if (query.get('cats') === 'L014') return startPreview(query);
         var closed = false;
         var close;
-        void loadLoaf().then(function () {
+        var ids = query.get('cats') === 'L014' ? bakedCats.filter(function (id) {
+          return id !== 'A01';
+        }) : ['A01'];
+        void Promise.all(ids.map(loadLoaf)).then(function () {
           if (!closed) close = startPreview(query);
         });
         return function () {
@@ -4609,7 +8030,7 @@ System.register("chunks:///_virtual/constants.ts", ['cc'], function (exports) {
       var STAMINA_REGEN_SEC = exports('STAMINA_REGEN_SEC', 1800);
       var FREE_UNDO = exports('FREE_UNDO', 3);
       var AD04_UNDO_GRANT = exports('AD04_UNDO_GRANT', 3);
-      var FREE_HINT = exports('FREE_HINT', 1);
+      var FREE_HINT = exports('FREE_HINT', 100);
       var UNDO_STACK_MAX = exports('UNDO_STACK_MAX', 20);
       var SKIN_PRICE_LEAVES = exports('SKIN_PRICE_LEAVES', 80);
       var ACCESSORY_PRICE_LEAVES = exports('ACCESSORY_PRICE_LEAVES', 50);
@@ -4728,6 +8149,7 @@ System.register("chunks:///_virtual/economy.ts", ['cc', './stars.ts'], function 
         applyClear: applyClear,
         doubleLeaves: doubleLeaves,
         isLevelUnlocked: isLevelUnlocked,
+        recordLevelReached: recordLevelReached,
         skinUnlockState: skinUnlockState,
         sumStars: sumStars
       });
@@ -4794,13 +8216,36 @@ System.register("chunks:///_virtual/economy.ts", ['cc', './stars.ts'], function 
         return total;
       }
 
-      /** 关卡解锁：通关第 N 关解锁第 N+1 关（§4.6）。 */
+      /**
+       * 关卡解锁：
+       * - 默认解锁「到达过的最高关」及之前的全部关卡（玩到第 N 关就能跳回/跳到第 N 关）；
+       * - 历史进度取 `history.highestLevelId` 与已通关关卡推导出的下一关的最大值；
+       * - 设置里开启任意跳关后，所有关卡都可进入。
+       */
       function isLevelUnlocked(save, levelId, allLevelIds) {
-        var _save$progress$previo;
+        if (save.settings.freeJump) return true;
         var index = allLevelIds.indexOf(levelId);
+        if (index < 0) return false;
         if (index <= 0) return true;
-        var previousId = allLevelIds[index - 1];
-        return previousId ? ((_save$progress$previo = save.progress[previousId]) == null ? void 0 : _save$progress$previo.cleared) === true : true;
+        return index <= highestReachedIndex(save, allLevelIds);
+      }
+
+      /** 记录玩家到达的关卡；只增不减，用于把「跳过/到达过」的关卡保存为历史。 */
+      function recordLevelReached(save, levelId, allLevelIds) {
+        var index = allLevelIds.indexOf(levelId);
+        if (index < 0 || index <= highestReachedIndex(save, allLevelIds)) return;
+        save.history.highestLevelId = levelId;
+      }
+
+      /** 已到达的最高关下标：显式历史与「已通关 N 关推出 N+1 关」取较大值。 */
+      function highestReachedIndex(save, allLevelIds) {
+        var highest = allLevelIds.indexOf(save.history.highestLevelId);
+        for (var i = 0; i < allLevelIds.length; i++) {
+          var _save$progress$id;
+          var id = allLevelIds[i];
+          if (id && ((_save$progress$id = save.progress[id]) == null ? void 0 : _save$progress$id.cleared) === true) highest = Math.max(highest, i + 1);
+        }
+        return Math.min(highest, allLevelIds.length - 1);
       }
       /** 皮肤解锁条件（§6.3）：通关/星数/叶片全部满足后，再看 1 次 AD05。 */
       function skinUnlockState(save, skin, totalStars) {
@@ -5061,6 +8506,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           _this.elapsedMs = 0;
           _this.pressedHit = null;
           _this.hint = null;
+          _this.hintGhosts = [];
           _this.hintUntil = 0;
           _this.toast = null;
           _this.toastUntil = 0;
@@ -5190,6 +8636,11 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             },
             onToggleHaptics: function onToggleHaptics() {
               _this2.gs.save.settings.haptics = !_this2.gs.save.settings.haptics;
+              _this2.dirty = true;
+              _this2.gs.persist();
+            },
+            onToggleFreeJump: function onToggleFreeJump() {
+              _this2.gs.save.settings.freeJump = !_this2.gs.save.settings.freeJump;
               _this2.dirty = true;
               _this2.gs.persist();
             },
@@ -5390,6 +8841,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           if (this.pressedHit) this.input.longPress(this.elapsedMs);
           if (this.hint && this.elapsedMs > this.hintUntil) {
             this.hint = null;
+            this.hintGhosts = [];
             this.dirty = true;
           }
           if (this.toast && this.elapsedMs > this.toastUntil) {
@@ -5463,6 +8915,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
               },
               drag: drag,
               hint: this.hint,
+              hintGhosts: this.hintGhosts,
               palette: palette,
               layout: this.layout,
               safeTop: 0
@@ -5778,6 +9231,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                 if (result.ok) {
                   var _session$level$animal;
                   this.hint = null;
+                  this.hintGhosts = [];
                   var animalId = (_session$level$animal = session.level.animals.find(function (a) {
                     return a.uid === action.uid;
                   })) == null ? void 0 : _session$level$animal.animalId;
@@ -5790,7 +9244,10 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             case 'move':
               {
                 var _result = session.move(action.uid, action.anchor);
-                if (_result.ok) this.hint = null;else this.showToast(this.errorText(_result.error));
+                if (_result.ok) {
+                  this.hint = null;
+                  this.hintGhosts = [];
+                } else this.showToast(this.errorText(_result.error));
                 break;
               }
             case 'rotate':
@@ -5875,7 +9332,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
         }();
         _proto.doHint = /*#__PURE__*/function () {
           var _doHint = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee5() {
-            var outcome, again;
+            var outcome, _outcome$ghosts, _again$ghosts, again;
             return _regeneratorRuntime().wrap(function _callee5$(_context5) {
               while (1) switch (_context5.prev = _context5.next) {
                 case 0:
@@ -5884,7 +9341,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                     _context5.next = 4;
                     break;
                   }
-                  this.showHint(outcome.target);
+                  this.showHint(outcome.target, (_outcome$ghosts = outcome.ghosts) != null ? _outcome$ghosts : []);
                   return _context5.abrupt("return");
                 case 4:
                   if (!outcome.needAd) {
@@ -5899,7 +9356,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
                     break;
                   }
                   again = this.gs.hint();
-                  if (again.ok && again.target) this.showHint(again.target);
+                  if (again.ok && again.target) this.showHint(again.target, (_again$ghosts = again.ghosts) != null ? _again$ghosts : []);
                 case 10:
                   return _context5.abrupt("return");
                 case 11:
@@ -5915,9 +9372,13 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           }
           return doHint;
         }();
-        _proto.showHint = function showHint(target) {
+        _proto.showHint = function showHint(target, ghosts) {
+          if (ghosts === void 0) {
+            ghosts = [];
+          }
           this.dirty = true;
           this.hint = target;
+          this.hintGhosts = ghosts;
           this.hintUntil = this.elapsedMs + HINT_DURATION_MS;
         };
         _proto.startLevel = function startLevel(levelId) {
@@ -5929,6 +9390,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             this.resultShownAt = 0;
             this.seenResult = false;
             this.hint = null;
+            this.hintGhosts = [];
             this.trayPage = 0;
             return;
           }
@@ -6116,7 +9578,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
 });
 
 System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './stars.ts', './config.ts', './ads.ts', './daily.ts', './economy.ts', './guide.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _createClass, _asyncToGenerator, _regeneratorRuntime, cclegacy, starsFor, LEVEL_BY_ID, LEVEL_IDS, shapesForLevel, ANIMAL_BY_ID, SKIN_BY_ID, findSlot, AdService, tick, isLevelUnlocked, skinUnlockState, applyClear, doubleLeaves, sumStars, pendingGuideFor, completeGuide, writeSave, resetSave, defaultSave, loadSave, Session, regen, spendStamina, staminaRecoverRemainMs, grantStamina, applyLoginBonus, Telemetry;
+  var _createForOfIteratorHelperLoose, _createClass, _asyncToGenerator, _regeneratorRuntime, cclegacy, starsFor, LEVEL_BY_ID, LEVEL_IDS, shapesForLevel, ANIMAL_BY_ID, SKIN_BY_ID, findSlot, AdService, tick, isLevelUnlocked, recordLevelReached, skinUnlockState, applyClear, doubleLeaves, sumStars, pendingGuideFor, completeGuide, writeSave, resetSave, defaultSave, loadSave, Session, regen, spendStamina, staminaRecoverRemainMs, grantStamina, applyLoginBonus, Telemetry;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -6140,6 +9602,7 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
       tick = module.tick;
     }, function (module) {
       isLevelUnlocked = module.isLevelUnlocked;
+      recordLevelReached = module.recordLevelReached;
       skinUnlockState = module.skinUnlockState;
       applyClear = module.applyClear;
       doubleLeaves = module.doubleLeaves;
@@ -6351,6 +9814,7 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
             ok: false,
             reason: 'NO_STAMINA'
           };
+          recordLevelReached(this.save, levelId, LEVEL_IDS);
           this.save.stamina = spent.state;
           this.session = new Session({
             level: level,
@@ -6476,6 +9940,7 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
             return {
               ok: true,
               target: result.target,
+              ghosts: result.ghosts,
               needAd: false
             };
           }
@@ -6913,6 +10378,7 @@ System.register("chunks:///_virtual/hint.ts", ['./rollupPluginModLoBabelHelpers.
     execute: function () {
       exports({
         hintFor: hintFor,
+        hintPlanFor: hintPlanFor,
         isPrefixOf: isPrefixOf
       });
       cclegacy._RF.push({}, "5ea46DhVH5GPKcfRcYm4ccb", "hint", undefined);
@@ -6956,58 +10422,89 @@ System.register("chunks:///_virtual/hint.ts", ['./rollupPluginModLoBabelHelpers.
         }
         return conflicts;
       }
-      function hintFor(_ref) {
+      function isCorrectlyPlaced(current, target) {
+        return !!current && current.rotation === target.rotation && current.anchor[0] === target.anchor[0] && current.anchor[1] === target.anchor[1];
+      }
+
+      /**
+       * 提示计划：target 保持「下一步」语义（用于兼容旧 UI/测试），
+       * ghosts 给出整套答案里所有尚未正确放置的落点，供 UI 一次性展示完整答案。
+       */
+      function hintPlanFor(_ref) {
         var state = _ref.state,
           level = _ref.level,
           placements = _ref.placements,
           shapes = _ref.shapes;
+        var chosen = null;
+        var target = null;
+
         // 路线 1：沿某个解的前缀推进
         for (var _iterator3 = _createForOfIteratorHelperLoose(level.solutions), _step3; !(_step3 = _iterator3()).done;) {
-          var solution = _step3.value;
-          if (!isPrefixOf(placements, solution)) continue;
-          var next = solution.find(function (p) {
+          var _solution = _step3.value;
+          if (!isPrefixOf(placements, _solution)) continue;
+          var next = _solution.find(function (p) {
             return !placements.has(p.uid);
           });
           if (!next) continue;
           var shape = shapes.get(next.uid);
           if (!shape) continue;
           if (canPlace(state, shape, next.rotation, next.anchor) !== null) continue;
-          return {
+          chosen = _solution;
+          target = {
             kind: 'place',
             uid: next.uid,
             rotation: next.rotation,
             anchor: next.anchor,
             cells: shapeCells(shape, next.rotation)
           };
+          break;
         }
 
         // 路线 2：偏离所有解，提示回退冲突实例（优先最近放置的）
-        var best = null;
-        for (var _iterator4 = _createForOfIteratorHelperLoose(level.solutions), _step4; !(_step4 = _iterator4()).done;) {
-          var _solution = _step4.value;
-          var conflicts = solutionConflicts(placements, _solution);
-          if (!best || conflicts.length < best.conflicts.length) {
-            best = {
-              solution: _solution,
-              conflicts: conflicts
-            };
+        if (!chosen) {
+          var best = null;
+          for (var _iterator4 = _createForOfIteratorHelperLoose(level.solutions), _step4; !(_step4 = _iterator4()).done;) {
+            var solution = _step4.value;
+            var conflicts = solutionConflicts(placements, solution);
+            if (!best || conflicts.length < best.conflicts.length) {
+              best = {
+                solution: solution,
+                conflicts: conflicts
+              };
+            }
+          }
+          if (best && best.conflicts.length > 0) {
+            var order = Array.from(placements.keys());
+            var conflictSet = new Set(best.conflicts);
+            for (var i = order.length - 1; i >= 0; i--) {
+              var uid = order[i];
+              if (conflictSet.has(uid)) {
+                target = {
+                  kind: 'lift',
+                  uid: uid,
+                  reason: 'solution_conflict'
+                };
+                break;
+              }
+            }
+            chosen = best.solution;
           }
         }
-        if (best && best.conflicts.length > 0) {
-          var order = Array.from(placements.keys());
-          var conflictSet = new Set(best.conflicts);
-          for (var i = order.length - 1; i >= 0; i--) {
-            var uid = order[i];
-            if (conflictSet.has(uid)) return {
-              kind: 'lift',
-              uid: uid,
-              reason: 'solution_conflict'
-            };
-          }
-        }
-        return null; // 仅"初始局面且无任何解"时出现，属数据错误
+        if (!chosen) return {
+          target: null,
+          ghosts: []
+        };
+        var ghosts = chosen.filter(function (p) {
+          return !isCorrectlyPlaced(placements.get(p.uid), p);
+        });
+        return {
+          target: target,
+          ghosts: ghosts
+        };
       }
-
+      function hintFor(args) {
+        return hintPlanFor(args).target;
+      }
       cclegacy._RF.pop();
     }
   };
@@ -9092,23 +12589,30 @@ System.register("chunks:///_virtual/loadLoaf.ts", ['cc', './catMesh.ts'], functi
     execute: function () {
       exports('loadLoaf', loadLoaf);
       cclegacy._RF.push({}, "4f20fh7mYxEbKB5oOjX73Nb", "loadLoaf", undefined);
-      var loading;
-      function loadLoaf() {
-        var _loading;
-        return (_loading = loading) != null ? _loading : loading = new Promise(function (resolve, reject) {
-          resources.load('art/a01-loaf', BufferAsset, function (err, asset) {
+      var bakedCats = exports('bakedCats', ['A01', 'A02']);
+      var loading = new Map();
+      function loadLoaf(id) {
+        if (id === void 0) {
+          id = 'A01';
+        }
+        var existing = loading.get(id);
+        if (existing) return existing;
+        var task = new Promise(function (resolve, reject) {
+          resources.load("art/" + id.toLowerCase() + "-loaf", BufferAsset, function (err, asset) {
             if (err) return reject(err);
             try {
-              installLoaf(asset.buffer());
+              installLoaf(asset.buffer(), id);
               resolve();
             } catch (error) {
               reject(error);
             }
           });
         })["catch"](function (error) {
-          console.warn('Using procedural A01', error);
-          loading = undefined;
+          console.warn('Using procedural cat', id, error);
+          loading["delete"](id);
         });
+        loading.set(id, task);
+        return task;
       }
       cclegacy._RF.pop();
     }
@@ -10387,6 +13891,9 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
         return {
           version: 1,
           progress: {},
+          history: {
+            highestLevelId: 'L001'
+          },
           stamina: {
             current: 5,
             lastRecoverAt: now
@@ -10410,6 +13917,7 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
             music: true,
             sfx: true,
             haptics: true,
+            freeJump: false,
             lang: 'zh-CN'
           },
           stats: {
@@ -10472,6 +13980,7 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
           }
         }
         var dailyRaw = isObject(raw.daily) ? raw.daily : {};
+        var historyRaw = isObject(raw.history) ? raw.history : {};
         var unlockedRaw = isObject(raw.unlocked) ? raw.unlocked : {};
         var equippedRaw = isObject(raw.equipped) ? raw.equipped : {};
         var guideRaw = isObject(raw.guide) ? raw.guide : {};
@@ -10482,6 +13991,9 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
         return {
           version: 1,
           progress: progress,
+          history: {
+            highestLevelId: typeof historyRaw.highestLevelId === 'string' ? historyRaw.highestLevelId : base.history.highestLevelId
+          },
           stamina: {
             current: Math.max(0, Math.min(5, Math.round(num(staminaRaw.current, base.stamina.current)))),
             lastRecoverAt: num(staminaRaw.lastRecoverAt, now)
@@ -10514,6 +14026,7 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
             music: bool(settingsRaw.music),
             sfx: bool(settingsRaw.sfx),
             haptics: bool(settingsRaw.haptics),
+            freeJump: bool(settingsRaw.freeJump, false),
             lang: 'zh-CN'
           },
           stats: {
@@ -10629,7 +14142,8 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
           payload: {
             version: 1,
             progress: save.progress,
-            stamina: save.stamina
+            stamina: save.stamina,
+            history: save.history
           }
         }];
         for (var _i3 = 0, _attempts = attempts; _i3 < _attempts.length; _i3++) {
@@ -10947,7 +14461,7 @@ System.register("chunks:///_virtual/ScreenView.ts", ['cc', './layout.ts', './nod
         _proto.render = function render(data) {
           var _data$currentLevelId, _data$toast;
           this.data = data;
-          var signature = [data.screen, data.stamina, data.leaves, data.totalStars, (_data$currentLevelId = data.currentLevelId) != null ? _data$currentLevelId : '', data.result ? "" + resultKey(data.result) : '', data.staminaAd.visible ? '1' : '0', data.staminaAd.enabled ? '1' : '0', data.staminaAd.label, data.canDoubleAd ? '1' : '0', (_data$toast = data.toast) != null ? _data$toast : '', data.adsBusy ? '1' : '0', data.equippedSkinId, data.settings.music ? 'm1' : 'm0', data.settings.sfx ? 's1' : 's0', data.settings.haptics ? 'h1' : 'h0', this.confirmReset ? 'c1' : 'c0', data.collected.length].join('|');
+          var signature = [data.screen, data.stamina, data.leaves, data.totalStars, (_data$currentLevelId = data.currentLevelId) != null ? _data$currentLevelId : '', data.result ? "" + resultKey(data.result) : '', data.staminaAd.visible ? '1' : '0', data.staminaAd.enabled ? '1' : '0', data.staminaAd.label, data.canDoubleAd ? '1' : '0', (_data$toast = data.toast) != null ? _data$toast : '', data.adsBusy ? '1' : '0', data.equippedSkinId, data.settings.music ? 'm1' : 'm0', data.settings.sfx ? 's1' : 's0', data.settings.haptics ? 'h1' : 'h0', data.settings.freeJump ? 'f1' : 'f0', this.confirmReset ? 'c1' : 'c0', data.collected.length].join('|');
           if (signature === this.signature) {
             if (data.staminaAd.hint !== this.staminaAdHint) {
               this.staminaAdHint = data.staminaAd.hint;
@@ -11110,7 +14624,7 @@ System.register("chunks:///_virtual/ScreenView.ts", ['cc', './layout.ts', './nod
 });
 
 System.register("chunks:///_virtual/session.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './board.ts', './constants.ts', './hint.ts', './shape.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _createClass, cclegacy, canPlace, placeCells, removeCells, checkInvariant, parseMask, unplacedCount, isWin, UNDO_STACK_MAX, FREE_UNDO, FREE_HINT, AD04_UNDO_GRANT, hintFor, shapeCells;
+  var _createForOfIteratorHelperLoose, _createClass, cclegacy, canPlace, placeCells, removeCells, checkInvariant, parseMask, unplacedCount, isWin, UNDO_STACK_MAX, FREE_UNDO, FREE_HINT, AD04_UNDO_GRANT, hintPlanFor, shapeCells;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -11131,7 +14645,7 @@ System.register("chunks:///_virtual/session.ts", ['./rollupPluginModLoBabelHelpe
       FREE_HINT = module.FREE_HINT;
       AD04_UNDO_GRANT = module.AD04_UNDO_GRANT;
     }, function (module) {
-      hintFor = module.hintFor;
+      hintPlanFor = module.hintPlanFor;
     }, function (module) {
       shapeCells = module.shapeCells;
     }],
@@ -11399,17 +14913,18 @@ System.register("chunks:///_virtual/session.ts", ['./rollupPluginModLoBabelHelpe
 
         /** R-5.8 使用一次提示（额度 -1，hintsUsed +1）。 */;
         _proto.useHint = function useHint() {
+          var _plan$target;
           if (this.hintQuota <= 0) return {
             ok: false,
             error: 'NO_QUOTA'
           };
-          var target = hintFor({
+          var plan = hintPlanFor({
             state: this.state,
             level: this.level,
             placements: this.placements,
             shapes: this.shapes
           });
-          if (!target) return {
+          if (!plan.target && plan.ghosts.length === 0) return {
             ok: false,
             error: 'NO_HINT'
           };
@@ -11417,7 +14932,8 @@ System.register("chunks:///_virtual/session.ts", ['./rollupPluginModLoBabelHelpe
           this.hintsUsedCount += 1;
           return {
             ok: true,
-            target: target
+            target: (_plan$target = plan.target) != null ? _plan$target : undefined,
+            ghosts: plan.ghosts
           };
         };
         /** 计时暂停/恢复（切后台、广告、暂停页）。 */
@@ -11549,8 +15065,8 @@ System.register("chunks:///_virtual/SettingsScreen.ts", ['./rollupPluginModLoBab
       cclegacy._RF.push({}, "f551a2XeShMkpZBdDu5qpN+", "SettingsScreen", undefined);
       function renderSettings(ui, data, confirmReset, onReset) {
         var panel = _extends({}, resultRect(data.layout), {
-          y: 250,
-          height: 680
+          y: 170,
+          height: 760
         });
         ui.panel(panel, data);
         ui.labels.place(0, {
@@ -11576,13 +15092,17 @@ System.register("chunks:///_virtual/SettingsScreen.ts", ['./rollupPluginModLoBab
           name: data.textOf('settings.haptics'),
           value: data.settings.haptics,
           cb: ui.callbacks.onToggleHaptics
+        }, {
+          name: data.textOf('settings.freeJump'),
+          value: data.settings.freeJump,
+          cb: ui.callbacks.onToggleFreeJump
         }];
         rows.forEach(function (row, i) {
           var rect = {
             x: panel.x + 30,
-            y: panel.y + 110 + i * 104,
+            y: panel.y + 104 + i * 92,
             width: panel.width - 60,
-            height: 88
+            height: 80
           };
           ui.card(rect, data, 20);
           ui.labels.place(1 + i, {
@@ -11605,13 +15125,13 @@ System.register("chunks:///_virtual/SettingsScreen.ts", ['./rollupPluginModLoBab
         });
         ui.button({
           x: panel.x + 30,
-          y: panel.y + 110 + rows.length * 104 + 12,
+          y: panel.y + 104 + rows.length * 92 + 8,
           width: panel.width - 60,
-          height: 76
+          height: 72
         }, confirmReset ? data.textOf('common.yes') : data.textOf('confirm.clearProgress'), onReset, data, 'danger', 24);
         ui.button({
           x: panel.x + 30,
-          y: panel.y + 516,
+          y: panel.y + 562,
           width: panel.width - 60,
           height: 60
         }, data.textOf('settings.editor'), ui.callbacks.onOpenLevelEditor, data, 'ghost', 24);
@@ -12758,6 +16278,10 @@ System.register("chunks:///_virtual/types.ts", ['cc'], function () {
        */
       /** 已归一化的格坐标：包围盒左上角为 (0,0)，x 向右、y 向下。 */
       /** 屏幕坐标（x 右、y 下）下顺时针 90° 的次数。 */
+      /**
+       * 难度评分的特征分量（§4.4）。由生成器写入、校验器重算比对，
+       * 避免求解器版本或批次变化后难度分数悄悄漂移。
+       */
       /** 渲染 / 命中测试用的已放置动物视图数据。 */
       cclegacy._RF.pop();
     }
