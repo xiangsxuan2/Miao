@@ -285,8 +285,8 @@ System.register("chunks:///_virtual/ads.ts", ['./rollupPluginModLoBabelHelpers.j
   };
 });
 
-System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './CatRenderer.ts', './bundled.generated.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, resources, ImageAsset, SpriteFrame, bboxOf, SHAPE_BY_ID, CatRenderer, ANIMALS;
+System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './CatRenderer.ts', './loadLoaf.ts', './bundled.generated.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, SpriteFrame, Rect, Size, resources, Texture2D, ImageAsset, bboxOf, SHAPE_BY_ID, CatRenderer, loadLoaf, ANIMALS;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -294,15 +294,20 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
       _regeneratorRuntime = module.regeneratorRuntime;
     }, function (module) {
       cclegacy = module.cclegacy;
-      resources = module.resources;
-      ImageAsset = module.ImageAsset;
       SpriteFrame = module.SpriteFrame;
+      Rect = module.Rect;
+      Size = module.Size;
+      resources = module.resources;
+      Texture2D = module.Texture2D;
+      ImageAsset = module.ImageAsset;
     }, function (module) {
       bboxOf = module.bboxOf;
     }, function (module) {
       SHAPE_BY_ID = module.SHAPE_BY_ID;
     }, function (module) {
       CatRenderer = module.CatRenderer;
+    }, function (module) {
+      loadLoaf = module.loadLoaf;
     }, function (module) {
       ANIMALS = module.ANIMALS;
     }],
@@ -312,6 +317,7 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         animalArtLoaded: animalArtLoaded,
         artMetaOf: artMetaOf,
         loadAnimalArt: loadAnimalArt,
+        loafFramesFor: loafFramesFor,
         releaseAnimalArt: releaseAnimalArt,
         useCatModels: useCatModels
       });
@@ -330,6 +336,69 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         });
       }
       var frames = new Map();
+      var loafFrames = [];
+      var atlas;
+      function loafFramesFor(frame) {
+        return frame === loafFrames[0] ? loafFrames : undefined;
+      }
+      function prepareLoaf(_x) {
+        return _prepareLoaf.apply(this, arguments);
+      }
+      function _prepareLoaf() {
+        _prepareLoaf = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(current) {
+          var _atlas;
+          var texture, i, frame;
+          return _regeneratorRuntime().wrap(function _callee$(_context) {
+            while (1) switch (_context.prev = _context.next) {
+              case 0:
+                if (!loafFrames.length) {
+                  _context.next = 2;
+                  break;
+                }
+                return _context.abrupt("return");
+              case 2:
+                (_atlas = atlas) != null ? _atlas : atlas = new Promise(function (resolve) {
+                  resources.load('art/a01-life/texture', Texture2D, function (error, texture) {
+                    if (error) console.warn('A01 animation unavailable', error);
+                    resolve(error ? null : texture);
+                  });
+                });
+                _context.next = 5;
+                return atlas;
+              case 5:
+                texture = _context.sent;
+                if (!(current !== generation || loafFrames.length)) {
+                  _context.next = 8;
+                  break;
+                }
+                return _context.abrupt("return");
+              case 8:
+                if (texture) {
+                  _context.next = 12;
+                  break;
+                }
+                _context.next = 11;
+                return loadLoaf();
+              case 11:
+                return _context.abrupt("return");
+              case 12:
+                for (i = 0; i < 64; i++) {
+                  frame = new SpriteFrame();
+                  frame.reset({
+                    texture: texture,
+                    rect: new Rect(i % 8 * 256, (i >> 3) * 256, 256, 256),
+                    originalSize: new Size(256, 256)
+                  });
+                  loafFrames.push(frame);
+                }
+              case 13:
+              case "end":
+                return _context.stop();
+            }
+          }, _callee);
+        }));
+        return _prepareLoaf.apply(this, arguments);
+      }
       var cats;
       function useCatModels() {
         var _cats;
@@ -359,7 +428,7 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
       function requestFrame(id) {
         var _cats2;
         if (frames.has(id)) return Promise.resolve(false);
-        var model = (_cats2 = cats) == null ? void 0 : _cats2.frame(id, animals.get(id));
+        var model = id === 'A01' && loafFrames[0] || ((_cats2 = cats) == null ? void 0 : _cats2.frame(id, animals.get(id)));
         if (model) {
           frames.set(id, model);
           return Promise.resolve(true);
@@ -393,37 +462,57 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         pending.set(id, task);
         return task;
       }
-      function loadAnimalArt(_x) {
+      function loadAnimalArt(_x2) {
         return _loadAnimalArt.apply(this, arguments);
       }
 
       /** 资源缓存以游戏场景为界，丢弃仍在路上的旧场景回调。 */
       function _loadAnimalArt() {
-        _loadAnimalArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee(ids) {
-          var results;
-          return _regeneratorRuntime().wrap(function _callee$(_context) {
-            while (1) switch (_context.prev = _context.next) {
+        _loadAnimalArt = _asyncToGenerator( /*#__PURE__*/_regeneratorRuntime().mark(function _callee2(ids) {
+          var current, results;
+          return _regeneratorRuntime().wrap(function _callee2$(_context2) {
+            while (1) switch (_context2.prev = _context2.next) {
               case 0:
-                _context.next = 2;
-                return Promise.all(ids.map(requestFrame));
-              case 2:
-                results = _context.sent;
-                return _context.abrupt("return", results.some(Boolean));
+                if (!(cats && (ids.includes('A01') || ids.includes('friends')))) {
+                  _context2.next = 6;
+                  break;
+                }
+                current = generation;
+                _context2.next = 4;
+                return Promise.all([ids.includes('A01') && prepareLoaf(current), ids.includes('friends') && loadLoaf()]);
               case 4:
+                if (!(generation !== current)) {
+                  _context2.next = 6;
+                  break;
+                }
+                return _context2.abrupt("return", false);
+              case 6:
+                _context2.next = 8;
+                return Promise.all(ids.map(requestFrame));
+              case 8:
+                results = _context2.sent;
+                return _context2.abrupt("return", results.some(Boolean));
+              case 10:
               case "end":
-                return _context.stop();
+                return _context2.stop();
             }
-          }, _callee);
+          }, _callee2);
         }));
         return _loadAnimalArt.apply(this, arguments);
       }
       function releaseAnimalArt() {
         var _cats3;
         generation++;
-        pending.clear();
-        for (var _iterator2 = _createForOfIteratorHelperLoose(frames.values()), _step2; !(_step2 = _iterator2()).done;) {
+        atlas = undefined;
+        for (var _iterator2 = _createForOfIteratorHelperLoose(loafFrames), _step2; !(_step2 = _iterator2()).done;) {
           var frame = _step2.value;
-          frame.destroy();
+          if (frame !== frames.get('A01')) frame.destroy();
+        }
+        loafFrames.length = 0;
+        pending.clear();
+        for (var _iterator3 = _createForOfIteratorHelperLoose(frames.values()), _step3; !(_step3 = _iterator3()).done;) {
+          var _frame = _step3.value;
+          _frame.destroy();
         }
         frames.clear();
         (_cats3 = cats) == null || _cats3.destroy();
@@ -434,8 +523,8 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
   };
 });
 
-System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './nodes.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, cclegacy, Node, UITransform, Sprite, UIOpacity, ROTATE_MS, newLayer;
+System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './constants.ts', './nodes.ts', './animalArt.ts', './loafMotion.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, cclegacy, Node, UITransform, Sprite, UIOpacity, ROTATE_MS, newLayer, loafFramesFor, loafPose;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -449,6 +538,10 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
       ROTATE_MS = module.ROTATE_MS;
     }, function (module) {
       newLayer = module.newLayer;
+    }, function (module) {
+      loafFramesFor = module.loafFramesFor;
+    }, function (module) {
+      loafPose = module.loafPose;
     }],
     execute: function () {
       cclegacy._RF.push({}, "1a3429NgEBHSZtWJ1rXpLGL", "artSprites", undefined);
@@ -495,7 +588,22 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
           entry.node.active = true;
           entry.transform.setContentSize(baseWidth, baseHeight);
           entry.node.setPosition(centerX, this.visibleHeight - centerY);
-          if (entry.sprite.spriteFrame !== frame) entry.sprite.spriteFrame = frame;
+          var poses = loafFramesFor(frame);
+          if (poses) {
+            if (appearing || !entry.motion || entry.rotation !== rotation) {
+              var state = key.startsWith('drag:') ? 'pickup' : bounce || !appearing ? 'land' : 'idle';
+              entry.motion = {
+                frames: poses,
+                state: state,
+                start: Date.now()
+              };
+              entry.sprite.spriteFrame = poses[loafPose(state, 0)];
+              this.moving.add(entry);
+            }
+          } else {
+            entry.motion = undefined;
+            if (entry.sprite.spriteFrame !== frame) entry.sprite.spriteFrame = frame;
+          }
           if (entry.opacity.opacity !== opacity) entry.opacity.opacity = opacity;
           if (appearing) {
             entry.rotation = rotation;
@@ -521,6 +629,7 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
               entry = _step$value[1];
             if (!this.used.has(key)) {
               entry.node.active = false;
+              entry.motion = undefined;
               this.moving["delete"](entry);
             }
           }
@@ -557,6 +666,14 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
           var now = Date.now();
           for (var _iterator2 = _createForOfIteratorHelperLoose(this.moving), _step2; !(_step2 = _iterator2()).done;) {
             var entry = _step2.value;
+            if (entry.motion) {
+              var _entry$motion = entry.motion,
+                frames = _entry$motion.frames,
+                state = _entry$motion.state,
+                start = _entry$motion.start;
+              var frame = frames[loafPose(state, now - start)];
+              if (entry.sprite.spriteFrame !== frame) entry.sprite.spriteFrame = frame;
+            }
             if (entry.from !== entry.to) {
               var t = Math.min(1, (now - entry.startedAt) / ROTATE_MS);
               entry.angle = entry.to + (entry.from - entry.to) * Math.pow(1 - t, 2);
@@ -569,7 +686,7 @@ System.register("chunks:///_virtual/artSprites.ts", ['./rollupPluginModLoBabelHe
               entry.node.setScale(size, size, 1);
               if (_t === 1) entry.landedAt = 0;
             }
-            if (entry.from === entry.to && !entry.landedAt) this.moving["delete"](entry);
+            if (!entry.motion && entry.from === entry.to && !entry.landedAt) this.moving["delete"](entry);
           }
         };
         return ArtSpriteLayer;
@@ -3712,7 +3829,11 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
       ANIMALS = module.ANIMALS;
     }],
     execute: function () {
-      exports('catMesh', catMesh);
+      exports({
+        catMesh: catMesh,
+        installLoaf: installLoaf,
+        renderCatMesh: renderCatMesh
+      });
       cclegacy._RF.push({}, "b8a32fXX1BPla7uARSPZzaE", "catMesh", undefined);
       var catShapes = exports('catShapes', Object.fromEntries(ANIMALS.map(function (_ref) {
         var id = _ref.id,
@@ -3720,9 +3841,66 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
         return [id, shapeId];
       })));
 
+      // bake_a01.py writes camera-aligned XYZ, baked sRGB and uint16 triangles.
+      // Keep the source immutable: callers flip Y and append their own shadow.
+      var loaf;
+      function installLoaf(buffer) {
+        var data = new DataView(buffer);
+        var count = data.getUint32(4, true),
+          faces = data.getUint32(8, true);
+        var end = 12 + count * 16;
+        if (data.getUint32(0) !== 0x41303176 || !count || count >= 65535 || !faces || end + faces * 6 !== data.byteLength) throw new Error('Invalid A01 mesh');
+        for (var i = end; i < data.byteLength; i += 2) if (data.getUint16(i, true) >= count) throw new Error('Invalid A01 index');
+        loaf = data;
+      }
+
+      // Creator 3.8 builtin-unlit squares vertex colors, applies ACES and takes
+      // the square root. Invert that curve once per byte for the studio bake.
+      // RGBA32F mesh attributes allow the highlights to exceed 1 before mapping.
+      var studioInput = Array.from({
+        length: 256
+      }, function (_, _byte) {
+        var y = Math.pow(_byte / 255, 2);
+        var a = 2.51 - 2.43 * y,
+          b = .03 - .59 * y;
+        return Math.sqrt((Math.sqrt(b * b + 4 * a * .14 * y) - b) / (2 * a));
+      });
+      function renderCatMesh(id, rotation) {
+        if (id === 'A01' && loaf) return loafMesh(loaf, rotation & 3, studioInput);
+        return catMesh(id, rotation);
+      }
+      function loafMesh(data, turns, input) {
+        var positions = [],
+          indices = [],
+          colors = [];
+        var end = 12 + data.getUint32(4, true) * 16;
+        for (var i = 12; i < end; i += 16) {
+          var x = data.getFloat32(i, true),
+            y = data.getFloat32(i + 4, true);
+          for (var k = 0; k < turns; k++) {
+            var _ref2 = [1 - y, x];
+            x = _ref2[0];
+            y = _ref2[1];
+          }
+          positions.push(x, y, data.getFloat32(i + 8, true));
+          for (var j = 12; j < 15; j++) {
+            var _byte2 = data.getUint8(i + j);
+            colors.push(input ? input[_byte2] : _byte2 / 255);
+          }
+          colors.push(1);
+        }
+        for (var _i = end; _i < data.byteLength; _i += 2) indices.push(data.getUint16(_i, true));
+        return {
+          positions: positions,
+          indices: indices,
+          colors: colors
+        };
+      }
+
       // Board coordinates in cells. Bake a broad upper-left light into the vertex
       // colors for the fixed orthographic camera, keeping one material per scene.
       function catMesh(id, rotation) {
+        if (id === 'A01' && loaf) return loafMesh(loaf, rotation & 3);
         var shape = SHAPE_BY_ID.get(catShapes[id]);
         if (!shape) throw new Error('Unknown cat pose ' + id);
         var positions = [],
@@ -3768,35 +3946,35 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
               if (face) {
                 var cos = Math.cos(face.angle),
                   sin = Math.sin(face.angle);
-                var _ref2 = [face.x + face.r * (cos * px - sin * py), face.y + face.r * (sin * px + cos * py)];
-                px = _ref2[0];
-                py = _ref2[1];
-                var _ref3 = [cos * nx - sin * ny, sin * nx + cos * ny];
-                nx = _ref3[0];
-                ny = _ref3[1];
+                var _ref3 = [face.x + face.r * (cos * px - sin * py), face.y + face.r * (sin * px + cos * py)];
+                px = _ref3[0];
+                py = _ref3[1];
+                var _ref4 = [cos * nx - sin * ny, sin * nx + cos * ny];
+                nx = _ref4[0];
+                ny = _ref4[1];
               }
               if (id === 'A06') {
-                var _ref4 = [py, 1 - px];
-                px = _ref4[0];
-                py = _ref4[1];
-                var _ref5 = [ny, -nx];
-                nx = _ref5[0];
-                ny = _ref5[1];
+                var _ref5 = [py, 1 - px];
+                px = _ref5[0];
+                py = _ref5[1];
+                var _ref6 = [ny, -nx];
+                nx = _ref6[0];
+                ny = _ref6[1];
               }
               for (var k = 0; k < turns; k++) {
-                var _ref6 = [boxes[k].height - py, px];
-                px = _ref6[0];
-                py = _ref6[1];
-                var _ref7 = [-ny, nx];
-                nx = _ref7[0];
-                ny = _ref7[1];
+                var _ref7 = [boxes[k].height - py, px];
+                px = _ref7[0];
+                py = _ref7[1];
+                var _ref8 = [-ny, nx];
+                nx = _ref8[0];
+                ny = _ref8[1];
               }
               positions.push(px, py, z + d * t);
               var light = Math.max(0, .79 * t - .36 * nx - .48 * ny);
               var shade = .65 + .32 * light + .11 * Math.pow(1 - Math.abs(t), 3);
               var pigment = pattern ? pattern(_u, _v) : color;
-              for (var _i = 0, _arr = [16, 8, 0]; _i < _arr.length; _i++) {
-                var shift = _arr[_i];
+              for (var _i2 = 0, _arr = [16, 8, 0]; _i2 < _arr.length; _i2++) {
+                var shift = _arr[_i2];
                 colors.push(Math.min(1, (pigment >> shift & 255) / 255 * shade + .045 * Math.pow(light, 8)));
               }
               colors.push(1);
@@ -3815,8 +3993,8 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
         function blend(a, b, distance) {
           var f = Math.max(0, Math.min(1, .5 + distance * 6));
           var rgb = 0;
-          for (var _i2 = 0, _arr2 = [16, 8, 0]; _i2 < _arr2.length; _i2++) {
-            var shift = _arr2[_i2];
+          for (var _i3 = 0, _arr2 = [16, 8, 0]; _i3 < _arr2.length; _i3++) {
+            var shift = _arr2[_i3];
             rgb |= Math.round((a >> shift & 255) * (1 - f) + (b >> shift & 255) * f) << shift;
           }
           return rgb;
@@ -3842,8 +4020,8 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
             oval(.5, 1.42, .31, .415, 1.02, .36, _fur, 0, false, function (u) {
               return blend(_fur, milk, Math.abs(u) - .8);
             });
-            for (var _i3 = 0, _arr3 = [-1, 1]; _i3 < _arr3.length; _i3++) {
-              var side = _arr3[_i3];
+            for (var _i4 = 0, _arr3 = [-1, 1]; _i4 < _arr3.length; _i4++) {
+              var side = _arr3[_i4];
               oval(.5 + side * .202, 2.48, .37, .184, .49, .15, _fur, 0, false, function (_, v) {
                 return blend(_fur, milk, v - .24);
               });
@@ -3853,8 +4031,8 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
             oval(.78, .65, .48, .14, .302, .14, orange, .51, false, function (_, v) {
               return blend(orange, milk, v - .26);
             });
-            for (var _i4 = 0, _arr4 = [-1, 1]; _i4 < _arr4.length; _i4++) {
-              var _side = _arr4[_i4];
+            for (var _i5 = 0, _arr4 = [-1, 1]; _i5 < _arr4.length; _i5++) {
+              var _side = _arr4[_i5];
               oval(.44 + _side * .1, .846, .42, .1, .095, .11, milk);
             }
           }
@@ -3868,16 +4046,16 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
             r: _r,
             angle: angle
           };
-          for (var _i5 = 0, _arr5 = [-1, 1]; _i5 < _arr5.length; _i5++) {
-            var _side2 = _arr5[_i5];
+          for (var _i6 = 0, _arr5 = [-1, 1]; _i6 < _arr5.length; _i6++) {
+            var _side2 = _arr5[_i6];
             oval(_side2 * .27, -.21, .76, .15, .236, .13, curled && _side2 > 0 ? grey : _fur, _side2 * .43, true);
             oval(_side2 * .276, -.23, .81, .094, .15, .103, pink, _side2 * .43, true);
           }
           oval(0, 0, .8, .416, .339, .3, _fur, 0, false, function (u, v) {
             return blend(curled ? blend(_fur, grey, u - .22) : _fur, milk, Math.max(v - .36 + .59 * Math.pow(1 - Math.abs(u), 3), .09 + .21 * v - Math.abs(u)));
           });
-          for (var _i6 = 0, _arr6 = [-1, 1]; _i6 < _arr6.length; _i6++) {
-            var _side3 = _arr6[_i6];
+          for (var _i7 = 0, _arr6 = [-1, 1]; _i7 < _arr6.length; _i7++) {
+            var _side3 = _arr6[_i7];
             var ex = _side3 * .166;
             if (!stretch && !curled) {
               oval(ex, .026, 1.077, .046, .063, .038, 0x43251c);
@@ -3888,7 +4066,7 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
                 oval(ex + q * .071, .03 + (stretch ? 1 : -1) * (.045 * q * q - .02), 1.094 - .34 * Math.pow(ex + q * .071, 2), .019, .017, .015, 0x4a281c);
               }
             }
-            for (var _i7 = 0; _i7 < 8; _i7++) oval(_side3 * _i7 * .011, .111 + .033 * Math.sin(_i7 * .42), 1.083, .009, .01, .009, 0x632e20);
+            for (var _i8 = 0; _i8 < 8; _i8++) oval(_side3 * _i8 * .011, .111 + .033 * Math.sin(_i8 * .42), 1.083, .009, .01, .009, 0x632e20);
           }
           oval(0, .093, 1.097, .036, .026, .018, 0xff907e);
           return {
@@ -3922,8 +4100,8 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
         if (tee) {
           // Outstretched paws across the bar, head in the stem.
           oval(1.5, .62, .34, .51, .6, .3, fur);
-          for (var _i8 = 0, _arr7 = [-1, 1]; _i8 < _arr7.length; _i8++) {
-            var _side4 = _arr7[_i8];
+          for (var _i9 = 0, _arr7 = [-1, 1]; _i9 < _arr7.length; _i9++) {
+            var _side4 = _arr7[_i9];
             oval(1.5 + _side4 * .67, .48, .33, .75, .32, .28, fur);
             oval(1.5 + _side4 * 1.2, .55, .38, .24, .23, .2, mark);
             oval(1.5 + _side4 * .85, .42, .57, .071, .19, .058, mark);
@@ -3933,19 +4111,19 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
           oval(1, 2.49, .32, .88, .36, .29, fur);
           oval(1.55, 2.48, .53, .39, .16, .14, mark, -.32);
           oval(1.69, 2.43, .58, .2, .15, .13, milk, -.32);
-          for (var _i9 = 0; _i9 < 3; _i9++) oval(.36, 1.16 + _i9 * .28, .57, .19, .06, .06, mark);
+          for (var _i10 = 0; _i10 < 3; _i10++) oval(.36, 1.16 + _i10 * .28, .57, .19, .06, .06, mark);
         } else if (id === 'A10') {
           oval(1.78, .49, .32, 1.59, .409, .31, fur);
           oval(3.41, .54, .37, .53, .18, .16, mark, .27);
           oval(3.77, .64, .42, .17, .15, .14, milk);
-          for (var _i10 = 0; _i10 < 5; _i10++) oval(1.14 + _i10 * .37, .32, .56, .08, .2, .07, mark, -.25);
+          for (var _i11 = 0; _i11 < 5; _i11++) oval(1.14 + _i11 * .37, .32, .56, .08, .2, .07, mark, -.25);
         } else if (silver) {
           oval(2.34, .49, .33, .55, .39, .32, fur);
           oval(1.69, .54, .34, .59, .4, .32, fur);
           oval(1.49, 1, .33, .365, .68, .33, fur, .18);
           oval(1.12, 1.46, .34, .65, .38, .31, fur);
           oval(2.65, .75, .46, .28, .14, .14, mark, -.2);
-          for (var _i11 = 0; _i11 < 3; _i11++) oval(1.64 + _i11 * .27, .39, .594, .066, .19, .07, mark, -.25);
+          for (var _i12 = 0; _i12 < 3; _i12++) oval(1.64 + _i12 * .27, .39, .594, .066, .19, .07, mark, -.25);
           oval(.95, 1.73, .36, .48, .13, .14, fur, -.1);
           oval(1.29, 1.69, .39, .16, .13, .13, milk);
           oval(2.23, .72, .49, .29, .14, .15, fur, .12);
@@ -3965,18 +4143,18 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
           var end = _long ? 1.45 : .5;
           oval((end + .5) / 2, .45, .28, _long ? .85 : .43, .37, .27, fur);
           oval(end + .15, .73, .32, .27, .12, .13, mark, -.35);
-          if (_long) for (var _i12 = 0; _i12 < 3; _i12++) oval(1.11 + _i12 * .22, .28, .5, .055, .13, .055, mark);
+          if (_long) for (var _i13 = 0; _i13 < 3; _i13++) oval(1.11 + _i13 * .22, .28, .5, .055, .13, .055, mark);
         }
-        for (var _i13 = 0, _arr8 = [-1, 1]; _i13 < _arr8.length; _i13++) {
-          var _side5 = _arr8[_i13];
+        for (var _i14 = 0, _arr8 = [-1, 1]; _i14 < _arr8.length; _i14++) {
+          var _side5 = _arr8[_i14];
           oval(x + _side5 * .19 * r, y + .34 * r, .34, .125 * r, .115 * r, .125, sock);
           oval(x + _side5 * .257 * r, y - .205 * r, .57, .15 * r, .215 * r, .125, point ? mark : fur, _side5 * .39, true);
           oval(x + _side5 * .262 * r, y - .226 * r, .624, .089 * r, .144 * r, .086, pink, _side5 * .39, true);
         }
         oval(x, y, .56, .399 * r, .337 * r, .29, fur);
         if (point) oval(x, y + .06, .705, .328, .267, .18, mark);
-        for (var _i14 = 0, _arr9 = [-1, 1]; _i14 < _arr9.length; _i14++) {
-          var _side6 = _arr9[_i14];
+        for (var _i15 = 0, _arr9 = [-1, 1]; _i15 < _arr9.length; _i15++) {
+          var _side6 = _arr9[_i15];
           var _ex = x + _side6 * .16 * r;
           oval(_ex, y + .036, .835, .061 * r, .077 * r, .061, ink);
           oval(_ex - .016, y + .011, .895, .019, .021, .012, 0xffffff);
@@ -3985,9 +4163,9 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
         }
         oval(x, y + .12 * r, .88, .044 * r, .032 * r, .024, pink);
         if (silver || id === 'A01' || id === 'A04') {
-          for (var _i15 = 0, _arr10 = [-1, 0, 1]; _i15 < _arr10.length; _i15++) {
-            var _i16 = _arr10[_i15];
-            oval(x + _i16 * .096 * r, y - .191 * r, .795, .032 * r, .092 * r, .035, mark, _i16 * .2);
+          for (var _i16 = 0, _arr10 = [-1, 0, 1]; _i16 < _arr10.length; _i16++) {
+            var _i17 = _arr10[_i16];
+            oval(x + _i17 * .096 * r, y - .191 * r, .795, .032 * r, .092 * r, .035, mark, _i17 * .2);
           }
         }
         return {
@@ -4001,8 +4179,8 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
   };
 });
 
-System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './MeadowPreview.ts', './shape.ts', './config.ts', './catMesh.ts', './bundled.generated.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, cclegacy, Node, director, Camera, Color, profiler, view, Material, MeshRenderer, utils, meadowPreview, shapeCells, SHAPE_BY_ID, catShapes, catMesh, LEVELS;
+System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './MeadowPreview.ts', './loadLoaf.ts', './shape.ts', './config.ts', './catMesh.ts', './bundled.generated.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, cclegacy, Node, director, Camera, Color, profiler, view, Material, MeshRenderer, utils, meadowPreview, loadLoaf, shapeCells, SHAPE_BY_ID, catShapes, renderCatMesh, LEVELS;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -4020,12 +4198,14 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
     }, function (module) {
       meadowPreview = module.meadowPreview;
     }, function (module) {
+      loadLoaf = module.loadLoaf;
+    }, function (module) {
       shapeCells = module.shapeCells;
     }, function (module) {
       SHAPE_BY_ID = module.SHAPE_BY_ID;
     }, function (module) {
       catShapes = module.catShapes;
-      catMesh = module.catMesh;
+      renderCatMesh = module.renderCatMesh;
     }, function (module) {
       LEVELS = module.LEVELS;
     }],
@@ -4035,6 +4215,18 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
 
       // Opt-in Web inspection scene. No game session, save or platform initialization.
       function previewCats(query) {
+        if (query.get('cats') === 'L014') return startPreview(query);
+        var closed = false;
+        var close;
+        void loadLoaf().then(function () {
+          if (!closed) close = startPreview(query);
+        });
+        return function () {
+          closed = true;
+          close == null || close();
+        };
+      }
+      function startPreview(query) {
         if (query.get('cats') === 'L001') return meadowPreview(query);
         var root = new Node('CatStudyL014');
         director.getScene().addChild(root);
@@ -4120,7 +4312,7 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
           for (var _iterator = _createForOfIteratorHelperLoose(cells), _step; !(_step = _iterator()).done;) {
             _loop();
           }
-          draw(uid, x, y, catMesh(id, rotation));
+          draw(uid, x, y, renderCatMesh(id, rotation));
         }
         if (gallery) {
           var r = Number(query.get('rot')) & 3;
@@ -4155,7 +4347,7 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
 });
 
 System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], function (exports) {
-  var cclegacy, Node, director, RenderTexture, Camera, Color, SpriteFrame, Director, Material, utils, MeshRenderer, catMesh;
+  var cclegacy, Node, director, RenderTexture, Camera, Color, SpriteFrame, Director, Material, utils, MeshRenderer, renderCatMesh;
   return {
     setters: [function (module) {
       cclegacy = module.cclegacy;
@@ -4170,7 +4362,7 @@ System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], fun
       utils = module.utils;
       MeshRenderer = module.MeshRenderer;
     }, function (module) {
-      catMesh = module.catMesh;
+      renderCatMesh = module.renderCatMesh;
     }],
     execute: function () {
       cclegacy._RF.push({}, "3ffe5VonpZEA6zBXGHFBV72", "CatRenderer", undefined);
@@ -4222,7 +4414,7 @@ System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], fun
           var add = function add(animal, x, y, scale) {
             var mesh = _this.meshes.get(animal);
             if (!mesh) {
-              var data = catMesh(animal, 0);
+              var data = renderCatMesh(animal, 0);
               for (var i = 1; i < data.positions.length; i += 3) data.positions[i] *= -1;
               mesh = utils.createMesh(data);
               _this.meshes.set(animal, mesh);
@@ -8887,9 +9079,66 @@ System.register("chunks:///_virtual/LevelSelectScreen.ts", ['cc', './nodes.ts', 
   };
 });
 
-System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './levelEditor.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './CatPreview.ts', './CatRenderer.ts', './GameEntry.ts', './HudView.ts', './LevelEditorView.ts', './MeadowPreview.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './catMesh.ts', './inputController.ts', './layout.ts', './meadowHit.ts', './nodes.ts', './rotateQueue.ts', './GalleryScreen.ts', './HomeScreen.ts', './LevelSelectScreen.ts', './PauseScreen.ts', './ResultScreen.ts', './ScreenPainter.ts', './SettingsScreen.ts', './SkinShopScreen.ts', './style.ts', './theme.ts', './viewport.ts'], function () {
+System.register("chunks:///_virtual/loadLoaf.ts", ['cc', './catMesh.ts'], function (exports) {
+  var cclegacy, resources, BufferAsset, installLoaf;
   return {
-    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+      resources = module.resources;
+      BufferAsset = module.BufferAsset;
+    }, function (module) {
+      installLoaf = module.installLoaf;
+    }],
+    execute: function () {
+      exports('loadLoaf', loadLoaf);
+      cclegacy._RF.push({}, "4f20fh7mYxEbKB5oOjX73Nb", "loadLoaf", undefined);
+      var loading;
+      function loadLoaf() {
+        var _loading;
+        return (_loading = loading) != null ? _loading : loading = new Promise(function (resolve, reject) {
+          resources.load('art/a01-loaf', BufferAsset, function (err, asset) {
+            if (err) return reject(err);
+            try {
+              installLoaf(asset.buffer());
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          });
+        })["catch"](function (error) {
+          console.warn('Using procedural A01', error);
+          loading = undefined;
+        });
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/loafMotion.ts", ['cc'], function (exports) {
+  var cclegacy;
+  return {
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+    }],
+    execute: function () {
+      exports('loafPose', loafPose);
+      cclegacy._RF.push({}, "9355cPK6ElHKokJaM7rpFSt", "loafMotion", undefined); // 8×8 Cycles atlas. The first 48 poses loop. Pickup holds the last pose
+      // while the pointer is down, and the landing smile resolves to pose zero.
+      function loafPose(state, elapsedMs) {
+        var ms = Math.max(0, elapsedMs);
+        if (state === 'pickup') return 48 + Math.min(7, Math.floor(ms / 32));
+        if (state === 'land' && ms < 400) return 56 + Math.floor(ms / 50);
+        return Math.floor((ms - (state === 'land' ? 400 : 0)) / 62.5) % 48;
+      }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './levelEditor.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './CatPreview.ts', './CatRenderer.ts', './GameEntry.ts', './HudView.ts', './LevelEditorView.ts', './MeadowPreview.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './catMesh.ts', './inputController.ts', './layout.ts', './loadLoaf.ts', './loafMotion.ts', './meadowHit.ts', './nodes.ts', './rotateQueue.ts', './GalleryScreen.ts', './HomeScreen.ts', './LevelSelectScreen.ts', './PauseScreen.ts', './ResultScreen.ts', './ScreenPainter.ts', './SettingsScreen.ts', './SkinShopScreen.ts', './style.ts', './theme.ts', './viewport.ts'], function () {
+  return {
+    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
     execute: function () {}
   };
 });
@@ -8941,8 +9190,8 @@ System.register("chunks:///_virtual/meadowHit.ts", ['cc'], function (exports) {
   };
 });
 
-System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './session.ts', './config.ts', './shape.ts', './catMesh.ts', './meadowHit.ts', './bundled.generated.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _extends, cclegacy, Node, director, Camera, Color, profiler, Material, resources, Texture2D, utils, MeshRenderer, Session, shapesForLevel, shapeBBox, shapeCells, catMesh, MEADOW_DESIGN_W, MEADOW_DESIGN_H, MEADOW_CELL_W, MEADOW_CELL_H, meadowHit, MEADOW_BOARD_Y, MEADOW_BOARD_X, LEVELS;
+System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './loafMotion.ts', './session.ts', './config.ts', './shape.ts', './catMesh.ts', './meadowHit.ts', './bundled.generated.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, _extends, cclegacy, Node, director, Camera, Color, profiler, Material, resources, Texture2D, ImageAsset, utils, MeshRenderer, loafPose, Session, shapesForLevel, shapeBBox, shapeCells, renderCatMesh, MEADOW_DESIGN_W, MEADOW_DESIGN_H, MEADOW_CELL_W, MEADOW_CELL_H, MEADOW_BOARD_Y, MEADOW_BOARD_X, meadowHit, LEVELS;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -8957,8 +9206,11 @@ System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabe
       Material = module.Material;
       resources = module.resources;
       Texture2D = module.Texture2D;
+      ImageAsset = module.ImageAsset;
       utils = module.utils;
       MeshRenderer = module.MeshRenderer;
+    }, function (module) {
+      loafPose = module.loafPose;
     }, function (module) {
       Session = module.Session;
     }, function (module) {
@@ -8967,15 +9219,15 @@ System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabe
       shapeBBox = module.shapeBBox;
       shapeCells = module.shapeCells;
     }, function (module) {
-      catMesh = module.catMesh;
+      renderCatMesh = module.renderCatMesh;
     }, function (module) {
       MEADOW_DESIGN_W = module.MEADOW_DESIGN_W;
       MEADOW_DESIGN_H = module.MEADOW_DESIGN_H;
       MEADOW_CELL_W = module.MEADOW_CELL_W;
       MEADOW_CELL_H = module.MEADOW_CELL_H;
-      meadowHit = module.meadowHit;
       MEADOW_BOARD_Y = module.MEADOW_BOARD_Y;
       MEADOW_BOARD_X = module.MEADOW_BOARD_X;
+      meadowHit = module.meadowHit;
     }, function (module) {
       LEVELS = module.LEVELS;
     }],
@@ -9108,6 +9360,35 @@ System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabe
             scale: 1
           });
         });
+        // The Web study already has a design-space overlay. Use the same poses
+        // as the in-game Sprite, keeping the mesh available if image loading fails.
+        var loaf = document.createElement('canvas');
+        loaf.width = loaf.height = 256;
+        loaf.style.cssText = 'position:absolute;pointer-events:none;transform-origin:center';
+        var animated = false,
+          raf = 0,
+          started = 0;
+        var state = 'idle';
+        resources.load('art/a01-life', ImageAsset, function (error, image) {
+          var ctx = loaf.getContext('2d'),
+            sheet = image == null ? void 0 : image.data;
+          if (disposed || error || !ctx || !sheet || ArrayBuffer.isView(sheet)) return;
+          var previous = -1;
+          function play() {
+            var frame = loafPose(state, performance.now() - started);
+            if (frame !== previous) {
+              ctx.clearRect(0, 0, 256, 256);
+              ctx.drawImage(sheet, frame % 8 * 256, (frame >> 3) * 256, 256, 256, 0, 0, 256, 256);
+              previous = frame;
+            }
+            raf = requestAnimationFrame(play);
+          }
+          started = performance.now();
+          play();
+          animated = true;
+          overlay.appendChild(loaf);
+          layout();
+        });
         function position(cat, x, y, scale, lift) {
           if (lift === void 0) {
             lift = false;
@@ -9117,6 +9398,23 @@ System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabe
           cat.scale = scale;
           cat.node.setPosition(x - MEADOW_DESIGN_W / 2, MEADOW_DESIGN_H / 2 - y, lift ? -6 : -12);
           cat.node.setScale(MEADOW_CELL_W * scale, MEADOW_CELL_H * scale, 1);
+          if (animated && cat.animalId === 'A01') {
+            if (lift && state !== 'pickup') {
+              state = 'pickup';
+              started = performance.now();
+            }
+            if (!lift && state === 'pickup') {
+              state = 'land';
+              started = performance.now();
+            }
+            Object.assign(loaf.style, {
+              left: x + 'px',
+              top: y + 'px',
+              width: MEADOW_CELL_W * scale + 'px',
+              height: MEADOW_CELL_H * scale + 'px',
+              transform: 'rotate(' + session.rotationOf(cat.uid) * 90 + 'deg)'
+            });
+          }
         }
         function layout() {
           var tray = cats.filter(function (c) {
@@ -9133,9 +9431,14 @@ System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabe
             cat.w = w;
             cat.h = h;
             var p = session.placementOf(uid);
-            cat.renderer.mesh = mesh(uid + '-' + rotation + '-' + !!p, function () {
+            var shadowOnly = animated && animalId === 'A01';
+            cat.renderer.mesh = mesh(uid + '-' + rotation + '-' + !!p + '-' + shadowOnly, function () {
               var _data$colors;
-              var data = catMesh(animalId, rotation);
+              var data = shadowOnly ? {
+                positions: [],
+                colors: [],
+                indices: []
+              } : renderCatMesh(animalId, rotation);
               // Rounded contact patch, with a darker centre below the body.
               var start = data.positions.length / 3;
               data.positions.push(w / 2, h / 2, 0);
@@ -9227,6 +9530,7 @@ System.register("chunks:///_virtual/MeadowPreview.ts", ['./rollupPluginModLoBabe
         };
         return function () {
           disposed = true;
+          cancelAnimationFrame(raf);
           window.removeEventListener('resize', fit);
           overlay.remove();
           root.destroy();
