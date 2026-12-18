@@ -1,0 +1,278 @@
+{
+    "importBase": "import",
+    "nativeBase": "native",
+    "name": "resources",
+    "deps": [],
+    "uuids": [
+        "004c8434-a3e7-49e2-b2eb-d728322a1abb",
+        "004c8434-a3e7-49e2-b2eb-d728322a1abb@6c48a",
+        "03185e28-6b77-494a-9020-082654511bb5",
+        "03185e28-6b77-494a-9020-082654511bb5@6c48a",
+        "05c93583-a5e2-441b-9674-b31335371ada",
+        "05c93583-a5e2-441b-9674-b31335371ada@6c48a",
+        "06ba7dca-4375-48ae-b7ed-147964f2bbde",
+        "06ba7dca-4375-48ae-b7ed-147964f2bbde@6c48a",
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620",
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a",
+        "0ceb051ab",
+        "318c9405-742e-480b-be0d-75b6f72c6ed1",
+        "318c9405-742e-480b-be0d-75b6f72c6ed1@6c48a",
+        "3e7928cd-f387-4278-8dff-139b09179e06",
+        "3e7928cd-f387-4278-8dff-139b09179e06@6c48a",
+        "54a991ca-f760-497a-888c-fa7037f5ee0e",
+        "54a991ca-f760-497a-888c-fa7037f5ee0e@6c48a",
+        "6226ed40-c9da-47a9-ad74-539f13a0e6f9",
+        "6226ed40-c9da-47a9-ad74-539f13a0e6f9@6c48a",
+        "62914da8-e2f5-4705-a560-ab6e4d5c9a7f",
+        "62914da8-e2f5-4705-a560-ab6e4d5c9a7f@6c48a",
+        "96a51855-fb51-4034-819b-34bfbb32f49d",
+        "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a",
+        "be223008-2422-4e0a-b4b3-110be80fa221",
+        "c233d308-28c7-4a2c-b006-d20cca43fcaa",
+        "c233d308-28c7-4a2c-b006-d20cca43fcaa@6c48a",
+        "dde73401-46c5-40ea-8584-9edade5eb7e3",
+        "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a",
+        "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2",
+        "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2@6c48a",
+        "e6765f77-ac7c-475c-882a-a82b2f0830ac",
+        "e6765f77-ac7c-475c-882a-a82b2f0830ac@6c48a",
+        "ea419787-bea0-4d15-991c-3c873a38ae90",
+        "ea419787-bea0-4d15-991c-3c873a38ae90@6c48a",
+        "ee337efd-ff61-4450-806e-330367e66839",
+        "ee337efd-ff61-4450-806e-330367e66839@6c48a",
+        "f283f20a-957a-4cfd-9029-2ab68b1453b3",
+        "f283f20a-957a-4cfd-9029-2ab68b1453b3@6c48a",
+        "f9fd1d46-1f5a-431a-a8e9-950c8137a29c",
+        "f9fd1d46-1f5a-431a-a8e9-950c8137a29c@6c48a"
+    ],
+    "paths": {
+        "be223008-2422-4e0a-b4b3-110be80fa221": [
+            "env.prod",
+            "cc.JsonAsset",
+            1
+        ],
+        "03185e28-6b77-494a-9020-082654511bb5": [
+            "art/l001-meadow",
+            "cc.ImageAsset",
+            1
+        ],
+        "03185e28-6b77-494a-9020-082654511bb5@6c48a": [
+            "art/l001-meadow/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620": [
+            "art/animals/A01-rabbit",
+            "cc.ImageAsset",
+            1
+        ],
+        "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a": [
+            "art/animals/A01-rabbit/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "3e7928cd-f387-4278-8dff-139b09179e06": [
+            "art/animals/A07-cat",
+            "cc.ImageAsset",
+            1
+        ],
+        "3e7928cd-f387-4278-8dff-139b09179e06@6c48a": [
+            "art/animals/A07-cat/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "dde73401-46c5-40ea-8584-9edade5eb7e3": [
+            "art/animals/A08-corgi",
+            "cc.ImageAsset",
+            1
+        ],
+        "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a": [
+            "art/animals/A08-corgi/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "96a51855-fb51-4034-819b-34bfbb32f49d": [
+            "art/animals/A11-fox",
+            "cc.ImageAsset",
+            1
+        ],
+        "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a": [
+            "art/animals/A11-fox/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "62914da8-e2f5-4705-a560-ab6e4d5c9a7f": [
+            "art/meadow/A01",
+            "cc.ImageAsset",
+            1
+        ],
+        "62914da8-e2f5-4705-a560-ab6e4d5c9a7f@6c48a": [
+            "art/meadow/A01/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "05c93583-a5e2-441b-9674-b31335371ada": [
+            "art/meadow/A02",
+            "cc.ImageAsset",
+            1
+        ],
+        "05c93583-a5e2-441b-9674-b31335371ada@6c48a": [
+            "art/meadow/A02/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "ea419787-bea0-4d15-991c-3c873a38ae90": [
+            "art/meadow/A03",
+            "cc.ImageAsset",
+            1
+        ],
+        "ea419787-bea0-4d15-991c-3c873a38ae90@6c48a": [
+            "art/meadow/A03/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "004c8434-a3e7-49e2-b2eb-d728322a1abb": [
+            "art/meadow/A04",
+            "cc.ImageAsset",
+            1
+        ],
+        "004c8434-a3e7-49e2-b2eb-d728322a1abb@6c48a": [
+            "art/meadow/A04/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "6226ed40-c9da-47a9-ad74-539f13a0e6f9": [
+            "art/meadow/A06",
+            "cc.ImageAsset",
+            1
+        ],
+        "6226ed40-c9da-47a9-ad74-539f13a0e6f9@6c48a": [
+            "art/meadow/A06/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "f9fd1d46-1f5a-431a-a8e9-950c8137a29c": [
+            "art/meadow/A07",
+            "cc.ImageAsset",
+            1
+        ],
+        "f9fd1d46-1f5a-431a-a8e9-950c8137a29c@6c48a": [
+            "art/meadow/A07/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "ee337efd-ff61-4450-806e-330367e66839": [
+            "art/meadow/A08",
+            "cc.ImageAsset",
+            1
+        ],
+        "ee337efd-ff61-4450-806e-330367e66839@6c48a": [
+            "art/meadow/A08/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "f283f20a-957a-4cfd-9029-2ab68b1453b3": [
+            "art/meadow/A09",
+            "cc.ImageAsset",
+            1
+        ],
+        "f283f20a-957a-4cfd-9029-2ab68b1453b3@6c48a": [
+            "art/meadow/A09/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "318c9405-742e-480b-be0d-75b6f72c6ed1": [
+            "art/meadow/A10",
+            "cc.ImageAsset",
+            1
+        ],
+        "318c9405-742e-480b-be0d-75b6f72c6ed1@6c48a": [
+            "art/meadow/A10/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "06ba7dca-4375-48ae-b7ed-147964f2bbde": [
+            "art/meadow/A11",
+            "cc.ImageAsset",
+            1
+        ],
+        "06ba7dca-4375-48ae-b7ed-147964f2bbde@6c48a": [
+            "art/meadow/A11/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "c233d308-28c7-4a2c-b006-d20cca43fcaa": [
+            "art/meadow/A12",
+            "cc.ImageAsset",
+            1
+        ],
+        "c233d308-28c7-4a2c-b006-d20cca43fcaa@6c48a": [
+            "art/meadow/A12/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "e6765f77-ac7c-475c-882a-a82b2f0830ac": [
+            "art/meadow/A13",
+            "cc.ImageAsset",
+            1
+        ],
+        "e6765f77-ac7c-475c-882a-a82b2f0830ac@6c48a": [
+            "art/meadow/A13/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2": [
+            "art/meadow/friends",
+            "cc.ImageAsset",
+            1
+        ],
+        "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2@6c48a": [
+            "art/meadow/friends/texture",
+            "cc.Texture2D",
+            1
+        ],
+        "54a991ca-f760-497a-888c-fa7037f5ee0e": [
+            "art/meadow/garden",
+            "cc.ImageAsset",
+            1
+        ],
+        "54a991ca-f760-497a-888c-fa7037f5ee0e@6c48a": [
+            "art/meadow/garden/texture",
+            "cc.Texture2D",
+            1
+        ]
+    },
+    "scenes": {},
+    "packs": {
+        "0ceb051ab": [
+            "3e7928cd-f387-4278-8dff-139b09179e06@6c48a",
+            "004c8434-a3e7-49e2-b2eb-d728322a1abb@6c48a",
+            "05c93583-a5e2-441b-9674-b31335371ada@6c48a",
+            "06ba7dca-4375-48ae-b7ed-147964f2bbde@6c48a",
+            "54a991ca-f760-497a-888c-fa7037f5ee0e@6c48a",
+            "96a51855-fb51-4034-819b-34bfbb32f49d@6c48a",
+            "318c9405-742e-480b-be0d-75b6f72c6ed1@6c48a",
+            "03185e28-6b77-494a-9020-082654511bb5@6c48a",
+            "6226ed40-c9da-47a9-ad74-539f13a0e6f9@6c48a",
+            "62914da8-e2f5-4705-a560-ab6e4d5c9a7f@6c48a",
+            "083878bc-ff6a-4ea5-ad69-a3deac11b620@6c48a",
+            "c233d308-28c7-4a2c-b006-d20cca43fcaa@6c48a",
+            "dde73401-46c5-40ea-8584-9edade5eb7e3@6c48a",
+            "e60a53e7-729d-4dca-ad3a-6a7d5c5f3bd2@6c48a",
+            "e6765f77-ac7c-475c-882a-a82b2f0830ac@6c48a",
+            "ea419787-bea0-4d15-991c-3c873a38ae90@6c48a",
+            "ee337efd-ff61-4450-806e-330367e66839@6c48a",
+            "f9fd1d46-1f5a-431a-a8e9-950c8137a29c@6c48a",
+            "f283f20a-957a-4cfd-9029-2ab68b1453b3@6c48a"
+        ]
+    },
+    "versions": {
+        "import": [],
+        "native": []
+    },
+    "redirect": [],
+    "debug": true,
+    "extensionMap": {},
+    "hasPreloadScript": true,
+    "dependencyRelationships": {}
+}
