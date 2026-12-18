@@ -1500,7 +1500,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
       // TODO(doc-gap): 文档把 cfg/levels 放在 assets/resources 并由运行时读取；
       // MVP 改为构建期打包成 TS 模块，换取 Node 可测与同步加载。
       var GENERATOR_VERSION = exports('GENERATOR_VERSION', "gen-2.0.0");
-      var DATA_VERSION = exports('DATA_VERSION', "1797570747700");
+      var DATA_VERSION = exports('DATA_VERSION', "1797572248413");
       var SHAPES = exports('SHAPES', [{
         "id": "S1",
         "cellCount": 1,
@@ -1865,6 +1865,7 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
         "settings.music": "音乐",
         "settings.sfx": "音效",
         "settings.haptics": "震动",
+        "settings.freeJump": "任意跳关",
         "settings.editor": "关卡编辑器（开发）",
         "skin.owned": "已拥有",
         "skin.equipped": "使用中",
@@ -8148,6 +8149,7 @@ System.register("chunks:///_virtual/economy.ts", ['cc', './stars.ts'], function 
         applyClear: applyClear,
         doubleLeaves: doubleLeaves,
         isLevelUnlocked: isLevelUnlocked,
+        recordLevelReached: recordLevelReached,
         skinUnlockState: skinUnlockState,
         sumStars: sumStars
       });
@@ -8214,13 +8216,36 @@ System.register("chunks:///_virtual/economy.ts", ['cc', './stars.ts'], function 
         return total;
       }
 
-      /** 关卡解锁：通关第 N 关解锁第 N+1 关（§4.6）。 */
+      /**
+       * 关卡解锁：
+       * - 默认解锁「到达过的最高关」及之前的全部关卡（玩到第 N 关就能跳回/跳到第 N 关）；
+       * - 历史进度取 `history.highestLevelId` 与已通关关卡推导出的下一关的最大值；
+       * - 设置里开启任意跳关后，所有关卡都可进入。
+       */
       function isLevelUnlocked(save, levelId, allLevelIds) {
-        var _save$progress$previo;
+        if (save.settings.freeJump) return true;
         var index = allLevelIds.indexOf(levelId);
+        if (index < 0) return false;
         if (index <= 0) return true;
-        var previousId = allLevelIds[index - 1];
-        return previousId ? ((_save$progress$previo = save.progress[previousId]) == null ? void 0 : _save$progress$previo.cleared) === true : true;
+        return index <= highestReachedIndex(save, allLevelIds);
+      }
+
+      /** 记录玩家到达的关卡；只增不减，用于把「跳过/到达过」的关卡保存为历史。 */
+      function recordLevelReached(save, levelId, allLevelIds) {
+        var index = allLevelIds.indexOf(levelId);
+        if (index < 0 || index <= highestReachedIndex(save, allLevelIds)) return;
+        save.history.highestLevelId = levelId;
+      }
+
+      /** 已到达的最高关下标：显式历史与「已通关 N 关推出 N+1 关」取较大值。 */
+      function highestReachedIndex(save, allLevelIds) {
+        var highest = allLevelIds.indexOf(save.history.highestLevelId);
+        for (var i = 0; i < allLevelIds.length; i++) {
+          var _save$progress$id;
+          var id = allLevelIds[i];
+          if (id && ((_save$progress$id = save.progress[id]) == null ? void 0 : _save$progress$id.cleared) === true) highest = Math.max(highest, i + 1);
+        }
+        return Math.min(highest, allLevelIds.length - 1);
       }
       /** 皮肤解锁条件（§6.3）：通关/星数/叶片全部满足后，再看 1 次 AD05。 */
       function skinUnlockState(save, skin, totalStars) {
@@ -8611,6 +8636,11 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
             },
             onToggleHaptics: function onToggleHaptics() {
               _this2.gs.save.settings.haptics = !_this2.gs.save.settings.haptics;
+              _this2.dirty = true;
+              _this2.gs.persist();
+            },
+            onToggleFreeJump: function onToggleFreeJump() {
+              _this2.gs.save.settings.freeJump = !_this2.gs.save.settings.freeJump;
               _this2.dirty = true;
               _this2.gs.persist();
             },
@@ -9548,7 +9578,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
 });
 
 System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './stars.ts', './config.ts', './ads.ts', './daily.ts', './economy.ts', './guide.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _createClass, _asyncToGenerator, _regeneratorRuntime, cclegacy, starsFor, LEVEL_BY_ID, LEVEL_IDS, shapesForLevel, ANIMAL_BY_ID, SKIN_BY_ID, findSlot, AdService, tick, isLevelUnlocked, skinUnlockState, applyClear, doubleLeaves, sumStars, pendingGuideFor, completeGuide, writeSave, resetSave, defaultSave, loadSave, Session, regen, spendStamina, staminaRecoverRemainMs, grantStamina, applyLoginBonus, Telemetry;
+  var _createForOfIteratorHelperLoose, _createClass, _asyncToGenerator, _regeneratorRuntime, cclegacy, starsFor, LEVEL_BY_ID, LEVEL_IDS, shapesForLevel, ANIMAL_BY_ID, SKIN_BY_ID, findSlot, AdService, tick, isLevelUnlocked, recordLevelReached, skinUnlockState, applyClear, doubleLeaves, sumStars, pendingGuideFor, completeGuide, writeSave, resetSave, defaultSave, loadSave, Session, regen, spendStamina, staminaRecoverRemainMs, grantStamina, applyLoginBonus, Telemetry;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -9572,6 +9602,7 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
       tick = module.tick;
     }, function (module) {
       isLevelUnlocked = module.isLevelUnlocked;
+      recordLevelReached = module.recordLevelReached;
       skinUnlockState = module.skinUnlockState;
       applyClear = module.applyClear;
       doubleLeaves = module.doubleLeaves;
@@ -9783,6 +9814,7 @@ System.register("chunks:///_virtual/gameState.ts", ['./rollupPluginModLoBabelHel
             ok: false,
             reason: 'NO_STAMINA'
           };
+          recordLevelReached(this.save, levelId, LEVEL_IDS);
           this.save.stamina = spent.state;
           this.session = new Session({
             level: level,
@@ -13859,6 +13891,9 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
         return {
           version: 1,
           progress: {},
+          history: {
+            highestLevelId: 'L001'
+          },
           stamina: {
             current: 5,
             lastRecoverAt: now
@@ -13882,6 +13917,7 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
             music: true,
             sfx: true,
             haptics: true,
+            freeJump: false,
             lang: 'zh-CN'
           },
           stats: {
@@ -13944,6 +13980,7 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
           }
         }
         var dailyRaw = isObject(raw.daily) ? raw.daily : {};
+        var historyRaw = isObject(raw.history) ? raw.history : {};
         var unlockedRaw = isObject(raw.unlocked) ? raw.unlocked : {};
         var equippedRaw = isObject(raw.equipped) ? raw.equipped : {};
         var guideRaw = isObject(raw.guide) ? raw.guide : {};
@@ -13954,6 +13991,9 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
         return {
           version: 1,
           progress: progress,
+          history: {
+            highestLevelId: typeof historyRaw.highestLevelId === 'string' ? historyRaw.highestLevelId : base.history.highestLevelId
+          },
           stamina: {
             current: Math.max(0, Math.min(5, Math.round(num(staminaRaw.current, base.stamina.current)))),
             lastRecoverAt: num(staminaRaw.lastRecoverAt, now)
@@ -13986,6 +14026,7 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
             music: bool(settingsRaw.music),
             sfx: bool(settingsRaw.sfx),
             haptics: bool(settingsRaw.haptics),
+            freeJump: bool(settingsRaw.freeJump, false),
             lang: 'zh-CN'
           },
           stats: {
@@ -14101,7 +14142,8 @@ System.register("chunks:///_virtual/save.ts", ['./rollupPluginModLoBabelHelpers.
           payload: {
             version: 1,
             progress: save.progress,
-            stamina: save.stamina
+            stamina: save.stamina,
+            history: save.history
           }
         }];
         for (var _i3 = 0, _attempts = attempts; _i3 < _attempts.length; _i3++) {
@@ -14419,7 +14461,7 @@ System.register("chunks:///_virtual/ScreenView.ts", ['cc', './layout.ts', './nod
         _proto.render = function render(data) {
           var _data$currentLevelId, _data$toast;
           this.data = data;
-          var signature = [data.screen, data.stamina, data.leaves, data.totalStars, (_data$currentLevelId = data.currentLevelId) != null ? _data$currentLevelId : '', data.result ? "" + resultKey(data.result) : '', data.staminaAd.visible ? '1' : '0', data.staminaAd.enabled ? '1' : '0', data.staminaAd.label, data.canDoubleAd ? '1' : '0', (_data$toast = data.toast) != null ? _data$toast : '', data.adsBusy ? '1' : '0', data.equippedSkinId, data.settings.music ? 'm1' : 'm0', data.settings.sfx ? 's1' : 's0', data.settings.haptics ? 'h1' : 'h0', this.confirmReset ? 'c1' : 'c0', data.collected.length].join('|');
+          var signature = [data.screen, data.stamina, data.leaves, data.totalStars, (_data$currentLevelId = data.currentLevelId) != null ? _data$currentLevelId : '', data.result ? "" + resultKey(data.result) : '', data.staminaAd.visible ? '1' : '0', data.staminaAd.enabled ? '1' : '0', data.staminaAd.label, data.canDoubleAd ? '1' : '0', (_data$toast = data.toast) != null ? _data$toast : '', data.adsBusy ? '1' : '0', data.equippedSkinId, data.settings.music ? 'm1' : 'm0', data.settings.sfx ? 's1' : 's0', data.settings.haptics ? 'h1' : 'h0', data.settings.freeJump ? 'f1' : 'f0', this.confirmReset ? 'c1' : 'c0', data.collected.length].join('|');
           if (signature === this.signature) {
             if (data.staminaAd.hint !== this.staminaAdHint) {
               this.staminaAdHint = data.staminaAd.hint;
@@ -15023,8 +15065,8 @@ System.register("chunks:///_virtual/SettingsScreen.ts", ['./rollupPluginModLoBab
       cclegacy._RF.push({}, "f551a2XeShMkpZBdDu5qpN+", "SettingsScreen", undefined);
       function renderSettings(ui, data, confirmReset, onReset) {
         var panel = _extends({}, resultRect(data.layout), {
-          y: 250,
-          height: 680
+          y: 170,
+          height: 760
         });
         ui.panel(panel, data);
         ui.labels.place(0, {
@@ -15050,13 +15092,17 @@ System.register("chunks:///_virtual/SettingsScreen.ts", ['./rollupPluginModLoBab
           name: data.textOf('settings.haptics'),
           value: data.settings.haptics,
           cb: ui.callbacks.onToggleHaptics
+        }, {
+          name: data.textOf('settings.freeJump'),
+          value: data.settings.freeJump,
+          cb: ui.callbacks.onToggleFreeJump
         }];
         rows.forEach(function (row, i) {
           var rect = {
             x: panel.x + 30,
-            y: panel.y + 110 + i * 104,
+            y: panel.y + 104 + i * 92,
             width: panel.width - 60,
-            height: 88
+            height: 80
           };
           ui.card(rect, data, 20);
           ui.labels.place(1 + i, {
@@ -15079,13 +15125,13 @@ System.register("chunks:///_virtual/SettingsScreen.ts", ['./rollupPluginModLoBab
         });
         ui.button({
           x: panel.x + 30,
-          y: panel.y + 110 + rows.length * 104 + 12,
+          y: panel.y + 104 + rows.length * 92 + 8,
           width: panel.width - 60,
-          height: 76
+          height: 72
         }, confirmReset ? data.textOf('common.yes') : data.textOf('confirm.clearProgress'), onReset, data, 'danger', 24);
         ui.button({
           x: panel.x + 30,
-          y: panel.y + 516,
+          y: panel.y + 562,
           width: panel.width - 60,
           height: 60
         }, data.textOf('settings.editor'), ui.callbacks.onOpenLevelEditor, data, 'ghost', 24);
