@@ -285,8 +285,8 @@ System.register("chunks:///_virtual/ads.ts", ['./rollupPluginModLoBabelHelpers.j
   };
 });
 
-System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './bundled.generated.ts'], function (exports) {
-  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, resources, ImageAsset, SpriteFrame, bboxOf, SHAPE_BY_ID, ANIMALS;
+System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './boardMath.ts', './config.ts', './CatRenderer.ts', './bundled.generated.ts'], function (exports) {
+  var _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, resources, ImageAsset, SpriteFrame, bboxOf, SHAPE_BY_ID, CatRenderer, ANIMALS;
   return {
     setters: [function (module) {
       _createForOfIteratorHelperLoose = module.createForOfIteratorHelperLoose;
@@ -302,6 +302,8 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
     }, function (module) {
       SHAPE_BY_ID = module.SHAPE_BY_ID;
     }, function (module) {
+      CatRenderer = module.CatRenderer;
+    }, function (module) {
       ANIMALS = module.ANIMALS;
     }],
     execute: function () {
@@ -310,7 +312,8 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         animalArtLoaded: animalArtLoaded,
         artMetaOf: artMetaOf,
         loadAnimalArt: loadAnimalArt,
-        releaseAnimalArt: releaseAnimalArt
+        releaseAnimalArt: releaseAnimalArt,
+        useCatModels: useCatModels
       });
       cclegacy._RF.push({}, "3397cQROVRBs7rNjpE2sbiW", "animalArt", undefined);
       var animals = new Map();
@@ -327,6 +330,11 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         });
       }
       var frames = new Map();
+      var cats;
+      function useCatModels() {
+        var _cats;
+        (_cats = cats) != null ? _cats : cats = new CatRenderer();
+      }
       function artMetaOf(animalId) {
         return animals.get(animalId);
       }
@@ -349,7 +357,13 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
 
       /** 同一张图只发一个请求。失败后保留回退图，下一次进关允许重试。 */
       function requestFrame(id) {
+        var _cats2;
         if (frames.has(id)) return Promise.resolve(false);
+        var model = (_cats2 = cats) == null ? void 0 : _cats2.frame(id, animals.get(id));
+        if (model) {
+          frames.set(id, model);
+          return Promise.resolve(true);
+        }
         var existing = pending.get(id);
         if (existing) return existing;
         var path = artPath(id);
@@ -404,6 +418,7 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
         return _loadAnimalArt.apply(this, arguments);
       }
       function releaseAnimalArt() {
+        var _cats3;
         generation++;
         pending.clear();
         for (var _iterator2 = _createForOfIteratorHelperLoose(frames.values()), _step2; !(_step2 = _iterator2()).done;) {
@@ -411,6 +426,8 @@ System.register("chunks:///_virtual/animalArt.ts", ['./rollupPluginModLoBabelHel
           frame.destroy();
         }
         frames.clear();
+        (_cats3 = cats) == null || _cats3.destroy();
+        cats = undefined;
       }
       cclegacy._RF.pop();
     }
@@ -3682,8 +3699,8 @@ System.register("chunks:///_virtual/bundled.generated.ts", ['cc'], function (exp
   };
 });
 
-System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.ts'], function (exports) {
-  var cclegacy, shapeBBox, SHAPE_BY_ID;
+System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.ts', './bundled.generated.ts'], function (exports) {
+  var cclegacy, shapeBBox, SHAPE_BY_ID, ANIMALS;
   return {
     setters: [function (module) {
       cclegacy = module.cclegacy;
@@ -3691,20 +3708,17 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
       shapeBBox = module.shapeBBox;
     }, function (module) {
       SHAPE_BY_ID = module.SHAPE_BY_ID;
+    }, function (module) {
+      ANIMALS = module.ANIMALS;
     }],
     execute: function () {
       exports('catMesh', catMesh);
       cclegacy._RF.push({}, "b8a32fXX1BPla7uARSPZzaE", "catMesh", undefined);
-      var catShapes = exports('catShapes', {
-        A01: 'S1',
-        A02: 'S1',
-        A03: 'S1',
-        A04: 'S2',
-        A06: 'S3',
-        A07: 'L3',
-        A08: 'O4',
-        A09: 'S4'
-      });
+      var catShapes = exports('catShapes', Object.fromEntries(ANIMALS.map(function (_ref) {
+        var id = _ref.id,
+          shapeId = _ref.shapeId;
+        return [id, shapeId];
+      })));
 
       // Board coordinates in cells. Bake a broad upper-left light into the vertex
       // colors for the fixed orthographic camera, keeping one material per scene.
@@ -3754,28 +3768,28 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
               if (face) {
                 var cos = Math.cos(face.angle),
                   sin = Math.sin(face.angle);
-                var _ref = [face.x + face.r * (cos * px - sin * py), face.y + face.r * (sin * px + cos * py)];
-                px = _ref[0];
-                py = _ref[1];
-                var _ref2 = [cos * nx - sin * ny, sin * nx + cos * ny];
-                nx = _ref2[0];
-                ny = _ref2[1];
+                var _ref2 = [face.x + face.r * (cos * px - sin * py), face.y + face.r * (sin * px + cos * py)];
+                px = _ref2[0];
+                py = _ref2[1];
+                var _ref3 = [cos * nx - sin * ny, sin * nx + cos * ny];
+                nx = _ref3[0];
+                ny = _ref3[1];
               }
               if (id === 'A06') {
-                var _ref3 = [py, 1 - px];
-                px = _ref3[0];
-                py = _ref3[1];
-                var _ref4 = [ny, -nx];
-                nx = _ref4[0];
-                ny = _ref4[1];
+                var _ref4 = [py, 1 - px];
+                px = _ref4[0];
+                py = _ref4[1];
+                var _ref5 = [ny, -nx];
+                nx = _ref5[0];
+                ny = _ref5[1];
               }
               for (var k = 0; k < turns; k++) {
-                var _ref5 = [boxes[k].height - py, px];
-                px = _ref5[0];
-                py = _ref5[1];
-                var _ref6 = [-ny, nx];
-                nx = _ref6[0];
-                ny = _ref6[1];
+                var _ref6 = [boxes[k].height - py, px];
+                px = _ref6[0];
+                py = _ref6[1];
+                var _ref7 = [-ny, nx];
+                nx = _ref7[0];
+                ny = _ref7[1];
               }
               positions.push(px, py, z + d * t);
               var light = Math.max(0, .79 * t - .36 * nx - .48 * ny);
@@ -3889,24 +3903,49 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
             A03: [milk, 0xdebbab],
             A04: [0xf5d49a, 0xc78c60],
             A07: [0xffe6bd, 0x634043],
-            A09: [0xbac4d1, 0x596076]
+            A09: [0xbac4d1, 0x596076],
+            A10: [0xe39551, 0x94492d],
+            A11: [0x988776, 0x463d38],
+            A12: [0xffedcb, 0xa96847],
+            A13: [0x8495b3, 0x39415b]
           }[id],
           fur = _id[0],
           mark = _id[1];
         var point = id === 'A07',
           silver = id === 'A09';
+        var tee = id === 'A12' || id === 'A13';
         var _long = point || silver || id === 'A04';
-        var x = .5,
-          y = silver ? 1.48 : _long ? .5 : .52;
+        var x = tee ? 1.5 : .5,
+          y = tee || silver ? 1.48 : _long ? .5 : .52;
         var r = _long ? 1.04 : .93;
         var sock = point ? mark : id === 'A02' ? fur : milk;
-        if (silver) {
+        if (tee) {
+          // Outstretched paws across the bar, head in the stem.
+          oval(1.5, .62, .34, .51, .6, .3, fur);
+          for (var _i8 = 0, _arr7 = [-1, 1]; _i8 < _arr7.length; _i8++) {
+            var _side4 = _arr7[_i8];
+            oval(1.5 + _side4 * .67, .48, .33, .75, .32, .28, fur);
+            oval(1.5 + _side4 * 1.2, .55, .38, .24, .23, .2, mark);
+            oval(1.5 + _side4 * .85, .42, .57, .071, .19, .058, mark);
+          }
+        } else if (id === 'A11') {
+          oval(.5, 1.5, .3, .39, 1.26, .31, fur);
+          oval(1, 2.49, .32, .88, .36, .29, fur);
+          oval(1.55, 2.48, .53, .39, .16, .14, mark, -.32);
+          oval(1.69, 2.43, .58, .2, .15, .13, milk, -.32);
+          for (var _i9 = 0; _i9 < 3; _i9++) oval(.36, 1.16 + _i9 * .28, .57, .19, .06, .06, mark);
+        } else if (id === 'A10') {
+          oval(1.78, .49, .32, 1.59, .409, .31, fur);
+          oval(3.41, .54, .37, .53, .18, .16, mark, .27);
+          oval(3.77, .64, .42, .17, .15, .14, milk);
+          for (var _i10 = 0; _i10 < 5; _i10++) oval(1.14 + _i10 * .37, .32, .56, .08, .2, .07, mark, -.25);
+        } else if (silver) {
           oval(2.34, .49, .33, .55, .39, .32, fur);
           oval(1.69, .54, .34, .59, .4, .32, fur);
           oval(1.49, 1, .33, .365, .68, .33, fur, .18);
           oval(1.12, 1.46, .34, .65, .38, .31, fur);
           oval(2.65, .75, .46, .28, .14, .14, mark, -.2);
-          for (var _i8 = 0; _i8 < 3; _i8++) oval(1.64 + _i8 * .27, .39, .594, .066, .19, .07, mark, -.25);
+          for (var _i11 = 0; _i11 < 3; _i11++) oval(1.64 + _i11 * .27, .39, .594, .066, .19, .07, mark, -.25);
           oval(.95, 1.73, .36, .48, .13, .14, fur, -.1);
           oval(1.29, 1.69, .39, .16, .13, .13, milk);
           oval(2.23, .72, .49, .29, .14, .15, fur, .12);
@@ -3926,29 +3965,29 @@ System.register("chunks:///_virtual/catMesh.ts", ['cc', './shape.ts', './config.
           var end = _long ? 1.45 : .5;
           oval((end + .5) / 2, .45, .28, _long ? .85 : .43, .37, .27, fur);
           oval(end + .15, .73, .32, .27, .12, .13, mark, -.35);
-          if (_long) for (var _i9 = 0; _i9 < 3; _i9++) oval(1.11 + _i9 * .22, .28, .5, .055, .13, .055, mark);
+          if (_long) for (var _i12 = 0; _i12 < 3; _i12++) oval(1.11 + _i12 * .22, .28, .5, .055, .13, .055, mark);
         }
-        for (var _i10 = 0, _arr7 = [-1, 1]; _i10 < _arr7.length; _i10++) {
-          var _side4 = _arr7[_i10];
-          oval(x + _side4 * .19 * r, y + .34 * r, .34, .125 * r, .115 * r, .125, sock);
-          oval(x + _side4 * .257 * r, y - .205 * r, .57, .15 * r, .215 * r, .125, point ? mark : fur, _side4 * .39, true);
-          oval(x + _side4 * .262 * r, y - .226 * r, .624, .089 * r, .144 * r, .086, pink, _side4 * .39, true);
+        for (var _i13 = 0, _arr8 = [-1, 1]; _i13 < _arr8.length; _i13++) {
+          var _side5 = _arr8[_i13];
+          oval(x + _side5 * .19 * r, y + .34 * r, .34, .125 * r, .115 * r, .125, sock);
+          oval(x + _side5 * .257 * r, y - .205 * r, .57, .15 * r, .215 * r, .125, point ? mark : fur, _side5 * .39, true);
+          oval(x + _side5 * .262 * r, y - .226 * r, .624, .089 * r, .144 * r, .086, pink, _side5 * .39, true);
         }
         oval(x, y, .56, .399 * r, .337 * r, .29, fur);
         if (point) oval(x, y + .06, .705, .328, .267, .18, mark);
-        for (var _i11 = 0, _arr8 = [-1, 1]; _i11 < _arr8.length; _i11++) {
-          var _side5 = _arr8[_i11];
-          var _ex = x + _side5 * .16 * r;
+        for (var _i14 = 0, _arr9 = [-1, 1]; _i14 < _arr9.length; _i14++) {
+          var _side6 = _arr9[_i14];
+          var _ex = x + _side6 * .16 * r;
           oval(_ex, y + .036, .835, .061 * r, .077 * r, .061, ink);
           oval(_ex - .016, y + .011, .895, .019, .021, .012, 0xffffff);
-          oval(x + _side5 * .062 * r, y + .15 * r, .817, .103 * r, .084 * r, .057, point ? 0xb68e79 : sock);
-          oval(x + _side5 * .265 * r, y + .124 * r, .753, .053 * r, .024 * r, .021, pink);
+          oval(x + _side6 * .062 * r, y + .15 * r, .817, .103 * r, .084 * r, .057, point ? 0xb68e79 : sock);
+          oval(x + _side6 * .265 * r, y + .124 * r, .753, .053 * r, .024 * r, .021, pink);
         }
         oval(x, y + .12 * r, .88, .044 * r, .032 * r, .024, pink);
         if (silver || id === 'A01' || id === 'A04') {
-          for (var _i12 = 0, _arr9 = [-1, 0, 1]; _i12 < _arr9.length; _i12++) {
-            var _i13 = _arr9[_i12];
-            oval(x + _i13 * .096 * r, y - .191 * r, .795, .032 * r, .092 * r, .035, mark, _i13 * .2);
+          for (var _i15 = 0, _arr10 = [-1, 0, 1]; _i15 < _arr10.length; _i15++) {
+            var _i16 = _arr10[_i15];
+            oval(x + _i16 * .096 * r, y - .191 * r, .795, .032 * r, .092 * r, .035, mark, _i16 * .2);
           }
         }
         return {
@@ -4110,6 +4149,122 @@ System.register("chunks:///_virtual/CatPreview.ts", ['./rollupPluginModLoBabelHe
           material.destroy();
         };
       }
+      cclegacy._RF.pop();
+    }
+  };
+});
+
+System.register("chunks:///_virtual/CatRenderer.ts", ['cc', './catMesh.ts'], function (exports) {
+  var cclegacy, Node, director, RenderTexture, Camera, Color, SpriteFrame, Director, Material, utils, MeshRenderer, catMesh;
+  return {
+    setters: [function (module) {
+      cclegacy = module.cclegacy;
+      Node = module.Node;
+      director = module.director;
+      RenderTexture = module.RenderTexture;
+      Camera = module.Camera;
+      Color = module.Color;
+      SpriteFrame = module.SpriteFrame;
+      Director = module.Director;
+      Material = module.Material;
+      utils = module.utils;
+      MeshRenderer = module.MeshRenderer;
+    }, function (module) {
+      catMesh = module.catMesh;
+    }],
+    execute: function () {
+      cclegacy._RF.push({}, "3ffe5VonpZEA6zBXGHFBV72", "CatRenderer", undefined);
+      // Render each orthographic model once. The shared UI handles rotation, scaling,
+      // drag order and modal occlusion exactly as it does for the illustrated pieces.
+      var CAT_LAYER = 1 << 14;
+      var PIXELS_PER_CELL = 240;
+      var CatRenderer = exports('CatRenderer', /*#__PURE__*/function () {
+        function CatRenderer() {
+          this.material = new Material();
+          this.meshes = new Map();
+          this.textures = [];
+          this.pending = new Set();
+          this.material.initialize({
+            effectName: 'builtin-unlit',
+            defines: {
+              USE_VERTEX_COLOR: true
+            }
+          });
+        }
+        var _proto = CatRenderer.prototype;
+        _proto.frame = function frame(id, meta) {
+          var _this = this;
+          if (!meta && id !== 'friends') return null;
+          var _ref = meta != null ? meta : {
+              cols: 4,
+              rows: 2
+            },
+            cols = _ref.cols,
+            rows = _ref.rows;
+          var stage = new Node('CatModel-' + id);
+          director.getScene().addChild(stage);
+          this.pending.add(stage);
+          // Separate simultaneous loads spatially so each camera sees only its model.
+          stage.setPosition(1000 + this.textures.length * 10, 0, 0);
+          var texture = new RenderTexture();
+          this.textures.push(texture);
+          texture.reset({
+            width: cols * PIXELS_PER_CELL,
+            height: rows * PIXELS_PER_CELL
+          });
+          var camera = stage.addComponent(Camera);
+          camera.visibility = CAT_LAYER;
+          camera.targetTexture = texture;
+          camera.projection = Camera.ProjectionType.ORTHO;
+          camera.orthoHeight = rows / 2;
+          camera.clearColor = new Color(0, 0, 0, 0);
+          camera.priority = -10;
+          var add = function add(animal, x, y, scale) {
+            var mesh = _this.meshes.get(animal);
+            if (!mesh) {
+              var data = catMesh(animal, 0);
+              for (var i = 1; i < data.positions.length; i += 3) data.positions[i] *= -1;
+              mesh = utils.createMesh(data);
+              _this.meshes.set(animal, mesh);
+            }
+            var node = new Node(animal);
+            node.layer = CAT_LAYER;
+            stage.addChild(node);
+            node.setPosition(x, y, -10);
+            node.setScale(scale, scale, 1);
+            var renderer = node.addComponent(MeshRenderer);
+            renderer.mesh = mesh;
+            renderer.setMaterial(_this.material, 0);
+          };
+          if (id === 'friends') {
+            add('A02', -1.99, .38, 1.12);
+            add('A08', -.96, .98, .96);
+            add('A01', .87, .38, 1.12);
+          } else {
+            add(id, -cols / 2, rows / 2, 1);
+          }
+          var frame = new SpriteFrame();
+          frame.texture = texture;
+          director.once(Director.EVENT_AFTER_DRAW, function () {
+            if (_this.pending["delete"](stage)) stage.destroy();
+          });
+          return frame;
+        };
+        _proto.destroy = function destroy() {
+          this.pending.forEach(function (stage) {
+            return stage.destroy();
+          });
+          this.pending.clear();
+          this.meshes.forEach(function (mesh) {
+            return mesh.destroy();
+          });
+          this.textures.forEach(function (texture) {
+            return texture.destroy();
+          });
+          this.material.destroy();
+        };
+        return CatRenderer;
+      }());
       cclegacy._RF.pop();
     }
   };
@@ -4573,7 +4728,7 @@ System.register("chunks:///_virtual/GalleryScreen.ts", ['./rollupPluginModLoBabe
 });
 
 System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHelpers.js', 'cc', './CatPreview.ts', './constants.ts', './config.ts', './bundled.generated.ts', './gameState.ts', './index.ts', './boardMath.ts', './viewport.ts', './layout.ts', './BoardView.ts', './animalArt.ts', './TrayView.ts', './HudView.ts', './ScreenView.ts', './LevelEditorView.ts', './inputController.ts', './nodes.ts', './style.ts', './theme.ts'], function (exports) {
-  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, Node, UITransform, view, Component, profiler, resources, JsonAsset, previewCats, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SKINS, SHAPES, ANIMALS, LEVELS, ADS, ECONOMY, GameState, configuredSlotsOf, createPlatform, DEV_ENV, wechatEnv, bboxOf, fitViewport, toDesignPoint, boardRect, trayRect, layoutFor, BoardView, setEmojiResolver, releaseAnimalArt, loadAnimalArt, TrayView, HudView, ScreenView, LevelEditorView, InputController, newLayer, addGraphics, fillGradient, colorOf, drawPaw, themeFromPalette, darken, lighten, withAlpha;
+  var _inheritsLoose, _createForOfIteratorHelperLoose, _asyncToGenerator, _regeneratorRuntime, cclegacy, _decorator, Node, UITransform, view, Component, profiler, resources, JsonAsset, previewCats, DESIGN_WIDTH, DESIGN_HEIGHT, SETTLE_DELAY_MS, HINT_DURATION_MS, t, ANIMAL_BY_ID, SKINS, SHAPES, ANIMALS, LEVELS, ADS, ECONOMY, GameState, configuredSlotsOf, createPlatform, DEV_ENV, wechatEnv, bboxOf, fitViewport, toDesignPoint, boardRect, trayRect, layoutFor, BoardView, setEmojiResolver, useCatModels, releaseAnimalArt, loadAnimalArt, TrayView, HudView, ScreenView, LevelEditorView, InputController, newLayer, addGraphics, fillGradient, colorOf, drawPaw, themeFromPalette, darken, lighten, withAlpha;
   return {
     setters: [function (module) {
       _inheritsLoose = module.inheritsLoose;
@@ -4627,6 +4782,7 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
       BoardView = module.BoardView;
       setEmojiResolver = module.setEmojiResolver;
     }, function (module) {
+      useCatModels = module.useCatModels;
       releaseAnimalArt = module.releaseAnimalArt;
       loadAnimalArt = module.loadAnimalArt;
     }, function (module) {
@@ -4738,14 +4894,13 @@ System.register("chunks:///_virtual/GameEntry.ts", ['./rollupPluginModLoBabelHel
           var _this2 = this;
           if (typeof location !== 'undefined' && typeof URLSearchParams !== 'undefined') {
             var query = new URLSearchParams(location.search);
-            if (/\/3d\/(?:index\.html)?$/.test(location.pathname) && !query.has('cats')) {
-              query.set('cats', 'L001');
-              query.set('empty', '1');
-              document.title = '动物排排站 · 3D 猫咪拼图';
-            }
             if (query.get('cats') === 'L001' || query.get('cats') === 'L014' || query.get('cats') === 'poses') {
               this.closePreview = previewCats(query);
               return;
+            }
+            if (/\/3d\/(?:index\.html)?$/.test(location.pathname)) {
+              useCatModels();
+              document.title = '动物排排站 · 3D 猫咪拼图';
             }
           }
           this.root = new Node('GameRoot');
@@ -8732,9 +8887,9 @@ System.register("chunks:///_virtual/LevelSelectScreen.ts", ['cc', './nodes.ts', 
   };
 });
 
-System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './levelEditor.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './CatPreview.ts', './GameEntry.ts', './HudView.ts', './LevelEditorView.ts', './MeadowPreview.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './catMesh.ts', './inputController.ts', './layout.ts', './meadowHit.ts', './nodes.ts', './rotateQueue.ts', './GalleryScreen.ts', './HomeScreen.ts', './LevelSelectScreen.ts', './PauseScreen.ts', './ResultScreen.ts', './ScreenPainter.ts', './SettingsScreen.ts', './SkinShopScreen.ts', './style.ts', './theme.ts', './viewport.ts'], function () {
+System.register("chunks:///_virtual/main", ['./ads.ts', './clock.ts', './daily.ts', './economy.ts', './gameState.ts', './guide.ts', './levelEditor.ts', './save.ts', './session.ts', './stamina.ts', './telemetry.ts', './board.ts', './constants.ts', './hint.ts', './shape.ts', './stars.ts', './types.ts', './bundled.generated.ts', './config.ts', './index.ts', './mock.ts', './platform.ts', './wechat.ts', './BoardView.ts', './CatPreview.ts', './CatRenderer.ts', './GameEntry.ts', './HudView.ts', './LevelEditorView.ts', './MeadowPreview.ts', './ScreenView.ts', './TrayView.ts', './animalArt.ts', './artSprites.ts', './boardMath.ts', './catMesh.ts', './inputController.ts', './layout.ts', './meadowHit.ts', './nodes.ts', './rotateQueue.ts', './GalleryScreen.ts', './HomeScreen.ts', './LevelSelectScreen.ts', './PauseScreen.ts', './ResultScreen.ts', './ScreenPainter.ts', './SettingsScreen.ts', './SkinShopScreen.ts', './style.ts', './theme.ts', './viewport.ts'], function () {
   return {
-    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+    setters: [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
     execute: function () {}
   };
 });
